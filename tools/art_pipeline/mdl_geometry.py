@@ -1,0 +1,148 @@
+"""Read-only GoldSrc MDL v10 geometry and mesh UV inspector."""
+from __future__ import annotations
+import argparse, json, struct
+from pathlib import Path
+
+HEADER_SIZE = 244
+BODY_PART = struct.Struct("<64siii")
+STUDIO_MODEL = struct.Struct("<64sif10i")
+STUDIO_MESH = struct.Struct("<5i")
+MAX_RECORDS = 100_000
+MAX_TRIANGLES = 2_000_000
+
+class MdlGeometryError(ValueError):
+    pass
+
+def _range(data: bytes, offset: int, size: int, label: str, limit: int):
+    if offset < HEADER_SIZE or size < 0 or offset + size > limit:
+        raise MdlGeometryError(f"{label} points outside the declared MDL data")
+    return data[offset:offset + size]
+
+def _name(raw: bytes) -> str:
+    return raw.split(b"\0", 1)[0].decode("latin-1", errors="replace")
+
+def _triangles(data: bytes, offset: int, limit: int, vertex_count: int, label: str):
+    triangles, commands, cursor = [], [], offset
+    while True:
+        _range(data, cursor, 2, f"{label} triangle command", limit)
+        count = struct.unpack_from("<h", data, cursor)[0]
+        cursor += 2
+        if count == 0:
+            break
+        if abs(count) < 3 or abs(count) > 32767:
+            raise MdlGeometryError(f"{label} has an invalid triangle command count {count}")
+        raw_size = abs(count) * 8
+        _range(data, cursor, raw_size, f"{label} triangle vertices", limit)
+        vertices = []
+        for i in range(abs(count)):
+            vertex_index, normal_index, s, t = struct.unpack_from("<4h", data, cursor + i * 8)
+            if vertex_index < 0 or vertex_index >= vertex_count:
+                raise MdlGeometryError(f"{label} references vertex {vertex_index} outside 0..{vertex_count - 1}")
+            vertices.append({"vertex_index": vertex_index, "normal_index": normal_index, "s": s, "t": t})
+        cursor += raw_size
+        commands.append({"primitive": "strip" if count > 0 else "fan", "vertex_count": abs(count)})
+        if count > 0:
+            for i in range(len(vertices) - 2):
+                tri = [vertices[i], vertices[i + 1], vertices[i + 2]]
+                if i % 2:
+                    tri[0], tri[1] = tri[1], tri[0]
+                triangles.append(tri)
+        else:
+            for i in range(1, len(vertices) - 1):
+                triangles.append([vertices[0], vertices[i], vertices[i + 1]])
+        if len(triangles) > MAX_TRIANGLES:
+            raise MdlGeometryError(f"{label} exceeds the triangle safety limit")
+    return commands, triangles, cursor - offset
+
+def inspect_mdl_geometry(path: Path) -> dict:
+    data = path.read_bytes()
+    if len(data) < HEADER_SIZE:
+        raise MdlGeometryError("MDL file is shorter than the studio header")
+    ident, version = struct.unpack_from("<4si", data, 0)
+    if ident != b"IDST" or version != 10:
+        raise MdlGeometryError(f"Expected GoldSrc studio model IDST v10, got {ident!r} v{version}")
+    declared = struct.unpack_from("<i", data, 72)[0]
+    if declared < HEADER_SIZE or declared > len(data):
+        raise MdlGeometryError("MDL declared length is outside the file")
+    num_bones, bone_index = struct.unpack_from("<2i", data, 140)
+    num_hitboxes, hitbox_index = struct.unpack_from("<2i", data, 156)
+    num_sequences, sequence_index = struct.unpack_from("<2i", data, 164)
+    num_textures, texture_index, texture_data_index = struct.unpack_from("<3i", data, 180)
+    num_bodyparts, bodypart_index = struct.unpack_from("<2i", data, 204)
+    for label, count in (("bones", num_bones), ("hitboxes", num_hitboxes),
+                         ("sequences", num_sequences), ("textures", num_textures),
+                         ("bodyparts", num_bodyparts)):
+        if count < 0 or count > MAX_RECORDS:
+            raise MdlGeometryError(f"MDL {label} count is invalid: {count}")
+    if num_bodyparts and (bodypart_index < HEADER_SIZE or bodypart_index + num_bodyparts * BODY_PART.size > declared):
+        raise MdlGeometryError("MDL bodypart table points outside the file")
+
+    bodyparts, total_meshes, total_triangles = [], 0, 0
+    for bp_i in range(num_bodyparts):
+        raw_name, model_count, base, model_offset = BODY_PART.unpack_from(data, bodypart_index + bp_i * BODY_PART.size)
+        if model_count < 0 or model_count > MAX_RECORDS:
+            raise MdlGeometryError(f"Bodypart {bp_i} has invalid model count")
+        _range(data, model_offset, model_count * STUDIO_MODEL.size, f"Bodypart {bp_i} model table", declared)
+        models = []
+        for model_i in range(model_count):
+            values = STUDIO_MODEL.unpack_from(data, model_offset + model_i * STUDIO_MODEL.size)
+            model_name, model_type, radius = _name(values[0]), values[1], values[2]
+            (mesh_count, mesh_offset, vertex_count, vertex_info_offset, vertex_offset,
+             normal_count, normal_info_offset, normal_offset, group_count, group_offset) = values[3:]
+            if min(mesh_count, vertex_count, normal_count, group_count) < 0 or max(mesh_count, vertex_count, normal_count, group_count) > MAX_RECORDS:
+                raise MdlGeometryError(f"Model {model_name!r} has invalid geometry counts")
+            _range(data, mesh_offset, mesh_count * STUDIO_MESH.size, f"Model {model_name} mesh table", declared)
+            # Vertex and normal arrays are 3-byte packed vectors; the parallel info arrays are byte indices.
+            if vertex_count:
+                _range(data, vertex_offset, vertex_count * 12, f"Model {model_name} vertex array", declared)
+                _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)
+            if normal_count:
+                _range(data, normal_offset, normal_count * 12, f"Model {model_name} normal array", declared)
+                _range(data, normal_info_offset, normal_count, f"Model {model_name} normal-bone array", declared)
+            meshes = []
+            for mesh_i in range(mesh_count):
+                num_tris, tri_offset, skin_ref, norm_count, norm_offset = STUDIO_MESH.unpack_from(
+                    data, mesh_offset + mesh_i * STUDIO_MESH.size)
+                if num_tris < 0 or num_tris > MAX_TRIANGLES:
+                    raise MdlGeometryError(f"Model {model_name} mesh {mesh_i} has invalid triangle count")
+                commands, triangles, command_bytes = _triangles(
+                    data, tri_offset, declared, vertex_count, f"Model {model_name} mesh {mesh_i}")
+                if num_tris and len(triangles) != num_tris:
+                    raise MdlGeometryError(
+                        f"Model {model_name} mesh {mesh_i}: header says {num_tris} triangles, commands decode {len(triangles)}")
+                meshes.append({"mesh_index": mesh_i, "declared_triangle_count": num_tris,
+                               "decoded_triangle_count": len(triangles), "skin_reference": skin_ref,
+                               "normal_count": norm_count, "normal_offset": norm_offset,
+                               "triangle_commands": commands, "triangles": triangles,
+                               "command_stream_bytes": command_bytes})
+                total_meshes += 1
+                total_triangles += len(triangles)
+            models.append({"model_index": model_i, "name": model_name, "type": model_type,
+                           "bounding_radius": radius, "vertex_count": vertex_count,
+                           "normal_count": normal_count, "meshes": meshes})
+        bodyparts.append({"bodypart_index": bp_i, "name": _name(raw_name), "model_count": model_count,
+                          "base": base, "models": models})
+
+    return {"source": path.name, "source_bytes": len(data), "declared_length": declared,
+            "studio_id": "IDST", "studio_version": 10,
+            "counts": {"bones": num_bones, "hitboxes": num_hitboxes, "sequences": num_sequences,
+                       "textures": num_textures, "bodyparts": num_bodyparts,
+                       "meshes": total_meshes, "triangles": total_triangles},
+            "bodyparts": bodyparts,
+            "scope_note": "Decodes bodypart/model/mesh tables and triangle strip/fan command streams, including per-corner texture pixel coordinates. Bone, hitbox and animation records are counted but not yet decoded.",
+            "note": "Read-only inspection. The source MDL is never modified."}
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Inspect GoldSrc MDL v10 bodyparts, meshes, triangles and UV coordinates.")
+    parser.add_argument("mdl", type=Path)
+    parser.add_argument("--json", type=Path, required=True)
+    args = parser.parse_args()
+    result = inspect_mdl_geometry(args.mdl)
+    rendered = json.dumps(result, indent=2, ensure_ascii=False)
+    print(rendered)
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    args.json.write_text(rendered + "\n", encoding="utf-8")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
