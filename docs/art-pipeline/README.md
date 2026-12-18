@@ -38,7 +38,7 @@ Extract embedded miptex textures from a local WAD3 archive:
 python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-textures --json work/reports/wad3-extraction.json
 ```
 
-Inspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
+\nCompare a candidate Dust2 BSP against the approved gameplay baseline (source SHA, CT/T spawns, bombsite and buy-zone brush bounds, and world extents):\n```sh\npython -m tools.art_pipeline.audit_bsp_gameplay \\\n  work/reports/de_dust2-original.json work/reports/de_dust2-candidate.json \\\n  --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \\\n  --json work/reviews/de_dust2-gameplay-audit.json\n```\n\nThe gameplay audit intentionally treats face, vertex, and texture-slot counts as diagnostics so render-detail work can add geometry or material variants. Spawn positions, duplicate spawn points, bomb target and buy-zone brush bounds, and world extents are protected gates. It is not a substitute for collision, navigation, line-of-sight, or in-game testing.\n\nInspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
 ```sh
 python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
 ```
