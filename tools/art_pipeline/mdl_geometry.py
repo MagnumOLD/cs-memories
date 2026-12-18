@@ -11,8 +11,10 @@ STUDIO_BONE = struct.Struct("<32sii6i6f6f")
 STUDIO_HITBOX = struct.Struct("<ii6f")
 STUDIO_SEQUENCE = struct.Struct("<32sf10i3f2i6f4i2f2f6i")
 STUDIO_ATTACHMENT = struct.Struct("<32sii3f9f")
+STUDIO_ANIM = struct.Struct("<6H")
 MAX_RECORDS = 100_000
 MAX_TRIANGLES = 2_000_000
+MAX_ANIMATION_SAMPLES = 10_000_000
 
 class MdlGeometryError(ValueError):
     pass
@@ -59,6 +61,69 @@ def _triangles(data: bytes, offset: int, limit: int, vertex_count: int, normal_c
         if len(triangles) > MAX_TRIANGLES:
             raise MdlGeometryError(f"{label} exceeds the triangle safety limit")
     return commands, triangles, cursor - offset
+
+def _decode_anim_values(data: bytes, offset: int, limit: int, frame_count: int, label: str) -> list[int]:
+    """Expand GoldSrc mstudioanimvalue RLE (valid samples, then repeat last)."""
+    values: list[int] = []
+    cursor = offset
+    while len(values) < frame_count:
+        header = _range(data, cursor, 2, f"{label} RLE header", limit)
+        valid, total = struct.unpack("<2B", header)
+        cursor += 2
+        if total == 0 or valid == 0 or valid > total:
+            raise MdlGeometryError(f"{label} has invalid animation RLE run valid={valid}, total={total}")
+        raw = _range(data, cursor, valid * 2, f"{label} RLE values", limit)
+        run = list(struct.unpack(f"<{valid}h", raw))
+        cursor += valid * 2
+        remaining = frame_count - len(values)
+        values.extend(run[:min(valid, remaining)])
+        if len(values) < frame_count:
+            repeat = min(total - valid, frame_count - len(values))
+            if repeat:
+                values.extend([run[-1]] * repeat)
+    return values
+
+
+def _decode_sequence_animation(data: bytes, descriptor_offset: int, descriptor: tuple,
+                               bones: list[dict], limit: int) -> dict:
+    frame_count, blend_count = descriptor[7], descriptor[23]
+    animation_offset, sequence_group = descriptor[24], descriptor[32]
+    label = _name(descriptor[0])
+    if sequence_group != 0:
+        return {"status": "external_sequence_group", "sequence_group": sequence_group,
+                "decoded_blends": []}
+    if frame_count == 0 or blend_count == 0 or not bones:
+        return {"status": "no_frame_bone_animation", "decoded_blends": []}
+    if frame_count * blend_count * len(bones) * 6 > MAX_ANIMATION_SAMPLES:
+        raise MdlGeometryError(f"Sequence {label!r} exceeds the animation sample safety limit")
+    if animation_offset <= 0:
+        return {"status": "missing_animation_offset", "decoded_blends": []}
+    animation_start = descriptor_offset + animation_offset
+    record_bytes = len(bones) * STUDIO_ANIM.size
+    blends = []
+    for blend_index in range(blend_count):
+        blend_start = animation_start + blend_index * record_bytes
+        _range(data, blend_start, record_bytes, f"Sequence {label} blend {blend_index} animation table", limit)
+        decoded_bones = []
+        for bone_index, bone in enumerate(bones):
+            record_offset = blend_start + bone_index * STUDIO_ANIM.size
+            channel_offsets = STUDIO_ANIM.unpack_from(data, record_offset)
+            channels = []
+            for channel_index, relative_offset in enumerate(channel_offsets):
+                base = bone["base_values"][channel_index]
+                scale = bone["channel_scales"][channel_index]
+                samples = ([0] * frame_count if relative_offset == 0 else
+                    _decode_anim_values(data, record_offset + relative_offset, limit, frame_count,
+                        f"Sequence {label} blend {blend_index} bone {bone['name']} channel {channel_index}"))
+                channels.append([base + sample * scale for sample in samples])
+            decoded_bones.append({"bone_index": bone_index, "bone_name": bone["name"],
+                "position": [channels[0], channels[1], channels[2]],
+                "rotation": [channels[3], channels[4], channels[5]]})
+        blends.append({"blend_index": blend_index, "bones": decoded_bones})
+    return {"status": "decoded", "sequence_group": 0, "frame_count": frame_count,
+            "blend_count": blend_count, "decoded_blends": blends,
+            "format": "GoldSrc mstudioanim_t + mstudioanimvalue_t RLE"}
+
 
 def inspect_mdl_geometry(path: Path) -> dict:
     data = path.read_bytes()
@@ -119,8 +184,10 @@ def inspect_mdl_geometry(path: Path) -> dict:
         _range(data, sequence_index, num_sequences * STUDIO_SEQUENCE.size, "MDL sequence table", declared)
         for i in range(num_sequences):
             v = STUDIO_SEQUENCE.unpack_from(data, sequence_index + i * STUDIO_SEQUENCE.size)
+            animation = _decode_sequence_animation(
+                data, sequence_index + i * STUDIO_SEQUENCE.size, v, bones, declared)
             sequences.append({
-                "sequence_index": i, "label": _name(v[0]), "fps": v[1],
+                "sequence_index": i, "label": _name(v[0]),
                 "flags": v[2], "activity": v[3], "activity_weight": v[4],
                 "event_count": v[5], "event_offset": v[6], "frame_count": v[7],
                 "pivot_count": v[8], "pivot_offset": v[9], "motion_type": v[10],
@@ -131,7 +198,8 @@ def inspect_mdl_geometry(path: Path) -> dict:
                 "blend_types": list(v[25:27]), "blend_start": list(v[27:29]),
                 "blend_end": list(v[29:31]), "blend_parent": v[31],
                 "sequence_group": v[32], "entry_node": v[33],
-                "exit_node": v[34], "node_flags": v[35], "next_sequence": v[36]
+                "exit_node": v[34], "node_flags": v[35], "next_sequence": v[36],
+                "animation": animation
             })
             if v[5] < 0 or v[7] < 0 or v[8] < 0 or v[23] < 0:
                 raise MdlGeometryError(f"Sequence {_name(v[0])!r} has a negative count")
@@ -227,7 +295,7 @@ def inspect_mdl_geometry(path: Path) -> dict:
             "attachments": attachments, "bodyparts": bodyparts,
             "coordinate_policy": {"units": "original GoldSrc model units", "space": "MDL model-local",
                                   "rescale_applied": False, "note": "Vertex, bone-channel and hitbox values are exported without normalization or axis conversion."},
-            "scope_note": "Decodes geometry, UVs, model-space vertex positions, bone hierarchy and hitbox bounds. Sequence descriptors and attachment transforms are decoded; compressed animation streams, sequence-group payloads and external T.mdl pairing are not yet decoded.",
+            "scope_note": "Decodes geometry, UVs, model-space vertex positions, bone hierarchy and hitbox bounds. Sequence descriptors and attachment transforms are decoded; sequence-group-0 compressed animation streams are decoded; external sequence-group payloads and external T.mdl pairing remain unresolved.",
             "note": "Read-only inspection. The source MDL is never modified."}
 
 def main() -> int:
