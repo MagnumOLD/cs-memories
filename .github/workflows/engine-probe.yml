@@ -93,7 +93,7 @@ jobs:
           $env:PATH = "$root;$env:GITHUB_WORKSPACE/engine/xash3d-fwgs/SDL2_VC/lib/x64;$env:PATH"
           $stdout = Join-Path $env:RUNNER_TEMP "xash3d-win64-help.stdout.txt"
           $stderr = Join-Path $env:RUNNER_TEMP "xash3d-win64-help.stderr.txt"
-          $process = Start-Process -FilePath $exe -ArgumentList @("-help") -WorkingDirectory $root -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $process = Start-Process -FilePath $exe -ArgumentList @("-help", "+quit") -WorkingDirectory $root -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           if (!$process.WaitForExit(5000)) {
             Stop-Process -Id $process.Id -Force
             Write-Host "Windows x64 client remained alive for five seconds; startup liveness passed."
@@ -387,7 +387,7 @@ jobs:
           mkdir -p "$root/valve"
           printf 'game "Valve"\n' > "$root/valve/liblist.gam"
           set +e
-          (cd "$root" && xvfb-run -a timeout 8s ./xash3d -help) > "$RUNNER_TEMP/xash3d-linux-help.log" 2>&1
+          (cd "$root" && xvfb-run -a timeout 8s ./xash3d -help +quit) > "$RUNNER_TEMP/xash3d-linux-help.log" 2>&1
           status=$?
           set -e
           cat "$RUNNER_TEMP/xash3d-linux-help.log"
