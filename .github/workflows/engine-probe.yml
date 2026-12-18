@@ -151,6 +151,11 @@ jobs:
         working-directory: engine/xash3d-fwgs
         run: waf.bat build
 
+      - name: Run Xash3D engine tests
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat --alltests
+
       - name: Checkout ReGameDLL_CS
         uses: actions/checkout@v4
         with:
