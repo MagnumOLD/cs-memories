@@ -50,9 +50,9 @@ class BspTests(unittest.TestCase):
             self.assertEqual(result["unresolved_external_face_references"], 0)
             self.assertEqual(result["external_texture_names"], ["BRICK_WAD"])
             self.assertEqual(result["texture_usage"], [
-                {"name": "BRICK_WAD", "face_reference_count": 0},
                 {"name": "STONE", "face_reference_count": 1},
             ])
+            self.assertEqual(result["textures"][1]["face_reference_count"], 0)
             self.assertEqual(result["required_wad_archives"], ["halflife.wad", "cstrike.wad"])
             mapping = result["face_texture_mappings"][0]
             self.assertEqual(mapping["texture_name"], "STONE")
