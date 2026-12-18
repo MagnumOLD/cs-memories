@@ -37,11 +37,11 @@ def _read_lumps(data: bytes):
     return lumps
 
 def _entity_wads(blob: bytes) -> list[str]:
-    text = blob.split(b"\\0", 1)[0].decode("latin-1", errors="replace")
-    world = re.search(r"\\{([^}]*)\\}", text, flags=re.S)
+    text = blob.split(b"\0", 1)[0].decode("latin-1", errors="replace")
+    world = re.search(r"\{([^}]*)\}", text, flags=re.S)
     if not world:
         return []
-    match = re.search(r'"wad"\\s+"([^"]*)"', world.group(1), flags=re.I)
+    match = re.search(r'"wad"\s+"([^"]*)"', world.group(1), flags=re.I)
     if not match:
         return []
     return [item.strip() for item in match.group(1).split(";") if item.strip()]
@@ -64,7 +64,7 @@ def inspect_bsp(path: Path) -> dict:
         if offset < 4 + count * 4 or offset + MIPTEX.size > len(texture_lump):
             raise Bsp30Error(f"Texture {index} points outside the texture lump")
         raw_name, width, height, *_ = MIPTEX.unpack_from(texture_lump, offset)
-        name = raw_name.split(b"\\0", 1)[0].decode("ascii", errors="replace")
+        name = raw_name.split(b"\0", 1)[0].decode("ascii", errors="replace")
         if width <= 0 or height <= 0 or width > 16384 or height > 16384:
             raise Bsp30Error(f"Texture {index} has invalid dimensions")
         texture_entries.append({"index": index, "embedded": True, "name": name, "width": width, "height": height})
