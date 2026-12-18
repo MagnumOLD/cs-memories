@@ -30,12 +30,7 @@ This establishes a consistent x86 binary set and expected GameDLL entry points. 
 
 ## Reproducible package assembly
 
-Workflow [`.github/workflows/package-win32-probe.yml`](../.github/workflows/package-win32-probe.yml) accepts the IDs of successful engine and GameDLL workflow runs, downloads their artifacts, assembles a clean runtime directory and validates required files and PE architecture. It publishes `cs-memories-win32-compatibility-probe`.
-
-To assemble the currently validated pair, dispatch the workflow with:
-
-- `xash_run_id = 50384088619`
-- `regamedll_run_id = 50384399701`
+Workflow [`.github/workflows/engine-probe.yml`](../../.github/workflows/engine-probe.yml) now builds the Win32 Xash3D client and matching ReGameDLL from pinned upstream sources in the same job. The resulting `xash3d-fwgs-windows-win32` artifact is already a combined runtime directory. Workflow [`.github/workflows/package-win32-probe.yml`](../../.github/workflows/package-win32-probe.yml) consumes that single artifact, validates required files and PE architecture, adds a compatibility notice and publishes `cs-memories-win32-compatibility-probe`. It runs automatically after a successful engine compatibility probe or can be dispatched manually with `engine_run_id`.
 
 ## Remaining compatibility gates
 
@@ -57,3 +52,18 @@ The package assembly workflow completed successfully:
 - A second independent PE inspection confirmed that `xash3d.exe`, `xash.dll`, `ref_gl.dll`, and `mp.dll` are all PE32 / Intel i386. The three required GoldSrc GameDLL exports are present in `mp.dll`.
 
 The package workflow's required-file and architecture validation passed. This remains a compatibility probe package, not a playable release.
+
+
+## Current parallel build pipeline (2026-12-19)
+
+The engine compatibility workflow now runs three independent platform jobs in parallel:
+
+- Windows x64: upstream Xash3D client build and engine tests.
+- Windows Win32: upstream Xash3D client, matching ReGameDLL_CS Win32 build, engine tests and PE architecture validation.
+- Linux x64: upstream Xash3D client, matching ReGameDLL_CS build with `XASH_COMPAT=ON`, engine tests and ELF architecture validation.
+
+The Linux and Windows package workflows now consume the combined artifacts from the same engine run instead of requiring separately selected engine and GameDLL run IDs. This prevents accidental mixing of artifacts from different source revisions or CI runs.
+
+Latest full matrix run: [50387723386](https://github.com/MagnumOLD/cs-memories/actions/runs/50387723386). Its three platform jobs were still compiling when this note was written; no success is claimed for that run yet.
+
+The package workflows validate file presence and architecture. They still do not launch the client or prove runtime GameDLL loading. That requires an external local copy of legally obtained CS 1.6 resources, which must not be committed or included in public artifacts.
