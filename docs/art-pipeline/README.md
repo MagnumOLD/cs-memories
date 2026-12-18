@@ -62,13 +62,17 @@ The geometry comparator checks matching model bounds, dimensions, proportions, p
 
 Compare an original texture with a newly authored derivative:
 ```sh
-python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE
+python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE --landmarks work/manifests/TEXTURE-landmarks.json
 ```
 
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
 ```sh
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
 ```
+
+Texture comparison manifests may define normalized UV bounding boxes for critical cracks, chips, scratches, markings, and wear patterns. The report checks center displacement and intersection-over-union for every named landmark; this is a positional gate, not semantic image recognition, and must be paired with visual review.
+
+The BSP inspector also reports per-face polygon area, average vertex position, face-derived world bounds, and brush-model bounds for bomb targets and buy zones. These are geometric reference data, not a full collision or visibility analysis.
 
 The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with `{` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
 
