@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "material_id": "de_dust2/cs_dust/SandRoadTgt",
+  "shader_model": "pbr_metallic_roughness",
+  "source_reference": {
+    "wad_name": "cs_dust.wad",
+    "wad_sha256": "f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071787fa19",
+    "texture_name": "SandRoadTgt",
+    "texture_png_sha256": "5c47477d6bb662c6ef03bc88e0ea54113e7fbf9a88b79223cc1a680bc0f7f5bb",
+    "texture_pixel_sha256": "5d19d2c80015852ab41d943ce09442d5788d9f69cae0e45cb66c6552f604c5d4",
+    "dimensions": [
+      256,
+      256
+    ],
+    "uv_origin": "top_left",
+    "landmark_manifests": [
+      "landmarks/de_dust2/SandRoadTgt.json"
+    ]
+  },
+  "maps": {
+    "base_color": {
+      "path": "derived/SandRoadTgt_basecolor.png",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "png",
+      "color_space": "sRGB"
+    }
+  },
+  "fallback": {
+    "legacy_texture": true,
+    "missing_channel_policy": "legacy",
+    "neutral_roughness": 0.8,
+    "neutral_metalness": 0,
+    "neutral_height": 0
+  },
+  "texture_sampling": {
+    "address_mode": "repeat",
+    "anisotropy": 16,
+    "mipmaps": true
+  },
+  "validation": {
+    "status": "not_started",
+    "checks": [
+      {
+        "name": "source PNG hash matches approved WAD extraction",
+        "result": "passed"
+      },
+      {
+        "name": "base color derivative created and hashed",
+        "result": "pending"
+      },
+      {
+        "name": "normal/roughness/height maps registered in shared UV space",
+        "result": "pending"
+      },
+      {
+        "name": "graffiti landmark positional comparison",
+        "result": "pending"
+      },
+      {
+        "name": "legacy fallback and renderer integration test",
+        "result": "pending"
+      }
+    ]
+  }
+}
