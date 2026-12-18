@@ -62,8 +62,9 @@ class GeometryComparisonTests(unittest.TestCase):
             self.write_json(derivative, changed)
             result = compare_geometry(source, derivative)
             self.assertEqual(result["status"], "rejected")
-            self.assertFalse(result["checks"][2]["passed"])
-            self.assertFalse(result["checks"][4]["passed"])
+            checks = {item["name"]: item for item in result["checks"]}
+            self.assertFalse(checks["bone names and hierarchy"]["passed"])
+            self.assertFalse(checks["hitbox bounds"]["passed"])
 
     def test_explicit_landmarks_are_checked(self):
         with tempfile.TemporaryDirectory() as temp:
