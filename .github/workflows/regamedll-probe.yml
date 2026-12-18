@@ -55,15 +55,68 @@ jobs:
           $dllPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/regamedll-win32/cstrike/dlls/mp.dll"
           $stream = [System.IO.File]::OpenRead($dllPath)
           try {
-            if ($stream.Length -lt 64) { throw "mp.dll is too small to contain a valid PE header" }
+            if ($stream.Length -lt 128) { throw "mp.dll is too small to contain a valid PE image" }
             $reader = [System.IO.BinaryReader]::new($stream)
             $stream.Position = 0x3C
             $peOffset = $reader.ReadInt32()
-            if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE header offset: $peOffset" }
+            if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 24)) { throw "Invalid PE header offset: $peOffset" }
             $stream.Position = $peOffset
             if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature in mp.dll" }
             $machine = $reader.ReadUInt16()
-            Write-Host ("PE machine: 0x{0:X4}" -f $machine)
+            $sectionCount = $reader.ReadUInt16()
+            $stream.Position = $peOffset + 20
+            $optionalHeaderSize = $reader.ReadUInt16()
+            $optionalHeader = $peOffset + 24
+            $stream.Position = $optionalHeader
+            if ($reader.ReadUInt16() -ne 0x010B) { throw "Expected PE32 optional header for Win32 GameDLL" }
+            $stream.Position = $optionalHeader + 96
+            $exportRva = $reader.ReadUInt32()
+            if ($exportRva -eq 0) { throw "mp.dll has no export directory" }
+            $sectionTable = $optionalHeader + $optionalHeaderSize
+            $sections = @()
+            for ($i = 0; $i -lt $sectionCount; $i++) {
+              $stream.Position = $sectionTable + ($i * 40) + 8
+              $virtualSize = $reader.ReadUInt32()
+              $virtualAddress = $reader.ReadUInt32()
+              $rawSize = $reader.ReadUInt32()
+              $rawPointer = $reader.ReadUInt32()
+              $sections += [pscustomobject]@{ VA=$virtualAddress; VS=$virtualSize; RS=$rawSize; RP=$rawPointer }
+            }
+            $rvaToOffset = {
+              param([uint32]$rva)
+              foreach ($section in $sections) {
+                $span = [Math]::Max($section.VS, $section.RS)
+                if ($rva -ge $section.VA -and $rva -lt ($section.VA + $span)) {
+                  return [long]($section.RP + ($rva - $section.VA))
+                }
+              }
+              throw ("RVA 0x{0:X8} is outside all PE sections" -f $rva)
+            }
+            $exportOffset = & $rvaToOffset $exportRva
+            $stream.Position = $exportOffset + 24
+            $nameCount = $reader.ReadUInt32()
+            $namesRva = $reader.ReadUInt32()
+            if ($nameCount -eq 0 -or $nameCount -gt 10000) { throw "Invalid PE export name count: $nameCount" }
+            $namesOffset = & $rvaToOffset $namesRva
+            $exports = @()
+            for ($i = 0; $i -lt $nameCount; $i++) {
+              $stream.Position = $namesOffset + ($i * 4)
+              $nameRva = $reader.ReadUInt32()
+              $nameOffset = & $rvaToOffset $nameRva
+              $stream.Position = $nameOffset
+              $bytes = [System.Collections.Generic.List[byte]]::new()
+              while ($stream.Position -lt $stream.Length) {
+                $b = $reader.ReadByte()
+                if ($b -eq 0) { break }
+                $bytes.Add($b)
+              }
+              $exports += [System.Text.Encoding]::ASCII.GetString($bytes.ToArray())
+            }
+            $requiredExports = @("GiveFnptrsToDll", "GetEntityAPI", "GetNewDLLFunctions")
+            foreach ($name in $requiredExports) {
+              if ($exports -notcontains $name) { throw "Required GoldSrc GameDLL export missing: $name" }
+            }
+            Write-Host ("PE machine: 0x{0:X4}; verified exports: {1}" -f $machine, ($requiredExports -join ", "))
             if ($machine -ne 0x014C) { throw ("Expected x86 PE machine 0x014C, got 0x{0:X4}" -f $machine) }
           }
           finally {
