@@ -24,9 +24,9 @@ The 28 `cs_dust.wad` textures use these dimensions:
 | 256×192 | 1 |
 | 96×32 | 1 |
 
-All 28 extracted Dust-specific PNG files have unique byte content. This is a useful baseline for derivative tracking: each source texture can retain its own immutable reference and be compared against its modernized counterpart.
+All 28 extracted Dust-specific PNG files have unique pixel content. Their visual metrics and four perceptual near-duplicate review pairs are recorded in [the Dust-specific texture analysis](dust2-cs-dust-texture-analysis.md). The source WAD SHA-256 is `f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071787fa19`. Every texture must retain its own immutable reference until the approved BSP face usage proves whether a particular variant is unused. The extracted images in this WAD have no non-opaque pixels.
 
-## Cross-archive duplicate handling
+## Dust-specific near-duplicate review\n\nPerceptual search identifies four candidate pairs: `MltryCrteSd` / `MltryCrteSd2`, `SandWllDoor` / `SandWllDoor2`, `SandRoadTgt` / `SandRoadTgtB`, and `SandRoadTgt` / `SandRoadTgtA`. These are review hints, not duplicate findings. In particular, the second door has a distinct “NO EXIT” marking and the target textures carry different red graffiti. Do not merge, rename, or substitute them based on similarity.\n\n## Cross-archive duplicate handling
 
 The generic Half-Life WAD contains repeated PNG byte content, as does the decals WAD to a much smaller extent. Do not deduplicate the source archive or discard entries based on pixel hashes: separate WAD entries may have different names, map references, palette intent, or provenance. The duplicate counts are diagnostic only.
 
