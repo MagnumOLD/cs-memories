@@ -28,39 +28,42 @@ Do not overwrite source references. Public repository commits may include manife
 
 A derivative cannot be marked passed until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
 
-
 ## Included command-line tools
 
-Install the pipeline dependencies:
-
-```sh
+Install dependencies:
+\`\`\`sh
 python -m pip install -r requirements-art-pipeline.txt
-```
+\`\`\`
 
-Extract embedded miptex textures from a local WAD3 archive (read-only):
-
-```sh
+Extract embedded miptex textures from a local WAD3 archive:
+\`\`\`sh
 python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-textures --json work/reports/wad3-extraction.json
-```
+\`\`\`
+
+Inspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
+\`\`\`sh
+python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
+\`\`\`
+
+Inspect a GoldSrc studio model (MDL v10) and export embedded indexed textures:
+\`\`\`sh
+python -m tools.art_pipeline.mdl10 /path/to/v_model.mdl --out work/source-model-textures --json work/reports/v_model-mdl.json
+\`\`\`
 
 Compare an original texture with a newly authored derivative:
-
-```sh
+\`\`\`sh
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE
-```
+\`\`\`
 
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
-
-```sh
+\`\`\`sh
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
-```
+\`\`\`
 
-The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with `{` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
+The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with \`{\` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
 
-Inspect a local GoldSrc BSP v30 map to list embedded texture slots, count face references, and read the worldspawn WAD dependency list:
+The BSP inspector records face polygons, world-space vertex positions, texinfo-derived texture coordinates, normalized wrapped UVs, and 16-unit texture extents. It is read-only. External texture slots remain unresolved until the named WAD archives are scanned.
 
-```sh
-python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
-```
+The MDL inspector supports the GoldSrc studio model v10 header and embedded 8-bit indexed textures with a 256-color palette. Textures with a zero pixel-data offset are identified as external and are not fabricated or exported. Model geometry, bones, hitboxes, sequences, and external T.mdl pairing are not yet decoded.
 
-The BSP inspector is read-only. External texture slots are reported as unresolved until the named WAD archives are scanned; model extraction, compressed WAD lumps, and full geometry/UV validation remain future work.
+All tools preserve original source files. No proprietary game assets are stored in this public repository.
