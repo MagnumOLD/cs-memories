@@ -62,6 +62,10 @@ class BspTests(unittest.TestCase):
             self.assertEqual(mapping["vertices"][0]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["vertices"][1]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["texture_mins_16"], [0, 0])
+            self.assertEqual(mapping["polygon_area"], 2048.0)
+            self.assertEqual(mapping["polygon_vertex_average"], [42.666667, 21.333333, 0.0])
+            self.assertEqual(result["geometry_summary"]["face_count"], 1)
+            self.assertEqual(result["geometry_summary"]["world_bounds_from_faces"]["max"], [64.0, 64.0, 0.0])
 
     def test_summarizes_player_spawns_and_bomb_targets(self):
         with tempfile.TemporaryDirectory() as temp:
