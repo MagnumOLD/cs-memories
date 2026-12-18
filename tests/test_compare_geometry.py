@@ -8,6 +8,7 @@ from tools.art_pipeline.compare_geometry import compare_geometry, GeometryCompar
 
 def report(*, max_x=2.0, hitbox_max_x=2.0, triangles=1):
     return {
+        "coordinate_policy": {"units": "original GoldSrc model units", "space": "MDL model-local", "rescale_applied": False},
         "counts": {"triangles": triangles},
         "bones": [
             {"bone_index": 0, "name": "root", "parent_index": -1},
@@ -77,6 +78,18 @@ class GeometryComparisonTests(unittest.TestCase):
             result = compare_geometry(source, derivative, landmarks_path=landmarks)
             self.assertEqual(result["status"], "passed")
             self.assertTrue(result["landmarks"][0]["passed"])
+
+    def test_rejects_mismatched_coordinate_units(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, derivative = root / "s.json", root / "d.json"
+            self.write_json(source, report())
+            changed = report()
+            changed["coordinate_policy"]["units"] = "centimeters"
+            self.write_json(derivative, changed)
+            result = compare_geometry(source, derivative)
+            self.assertEqual(result["status"], "rejected")
+            self.assertFalse(result["checks"][0]["passed"])
 
     def test_rejects_non_finite_coordinates(self):
         with tempfile.TemporaryDirectory() as temp:
