@@ -1,4 +1,7 @@
-"""Read-only GoldSrc BSP v30 inspection for map texture dependencies."""
+"""Read-only GoldSrc BSP v30 inspection for map texture dependencies.
+
+This reader only inspects headers, texture slots, texinfo, faces, and entity WAD references.
+"""
 from __future__ import annotations
 import argparse, json, re, struct
 from collections import Counter
