@@ -53,14 +53,14 @@ class MdlGeometryTests(unittest.TestCase):
             self.make_mdl(path)
             data = bytearray(path.read_bytes())
             sequence_offset = len(data)
-            descriptor = struct.pack("<32sf10i3f2i6f3i2f2f6i",
+            descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
                 b"idle".ljust(32, b"\\0"), 30.0,
                 1, 2, 3, 0, 0, 40, 0, 0, 0, 0,
                 0.0, 0.0, 0.0, 0, 0,
                 -1.0, -2.0, -3.0, 1.0, 2.0, 3.0,
                 1, 0, 0, 0, 0.0, 0.0, 0.0, 0.0,
                 -1, 0, 0, 0, 0, 0)
-            self.assertEqual(len(descriptor), 172)
+            self.assertEqual(len(descriptor), 176)
             data.extend(descriptor)
             struct.pack_into("<2i", data, 164, 1, sequence_offset)
             struct.pack_into("<i", data, 72, len(data))
