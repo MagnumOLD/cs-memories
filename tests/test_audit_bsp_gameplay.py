@@ -44,6 +44,7 @@ def report(source_hash=BASE_HASH, face_count=5383, vertex_count=6555):
 def manifest():
     return {"approved_baseline": {
         "source_sha256": BASE_HASH,
+        "bsp_version": 30,
         "gameplay_coordinate_tolerance": 0.01,
         "expected_counts": {"ct_spawns": 20, "t_spawns": 20, "bomb_targets": 2,
                             "buy_zones": 2, "bsp_models": 43, "faces": 5383,
