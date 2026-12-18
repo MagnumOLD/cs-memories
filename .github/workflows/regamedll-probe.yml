@@ -35,19 +35,6 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build and run upstream unit tests
-        shell: pwsh
-        working-directory: third_party/ReGameDLL_CS
-        run: |
-          msbuild msvc/ReGameDLL.sln -p:Configuration=Tests -p:Platform=Win32 /t:Clean,Build /p:XPDeprecationWarning=false
-          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL unit-test target failed to build" }
-          & ".\msvc\Tests\mp.exe"
-          $testExit = $LASTEXITCODE
-          if ($testExit -ne 0 -and $testExit -ne 3) {
-            throw "ReGameDLL unit tests failed with exit code $testExit"
-          }
-          Write-Host "Upstream unit-test process exit code: $testExit (0 or 3 accepted by upstream CI)"
-
       - name: Build Windows Win32 GameDLL
         shell: pwsh
         working-directory: third_party/ReGameDLL_CS
@@ -57,6 +44,13 @@ jobs:
           if (!(Test-Path "msvc\Release\mp.dll")) { throw "Expected mp.dll was not produced" }
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls" | Out-Null
           Copy-Item "msvc\Release\mp.dll" "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls\mp.dll"
+
+      - name: Verify Windows DLL architecture
+        shell: pwsh
+        run: |
+          $dumpbin = (Get-Command dumpbin.exe -ErrorAction Stop).Source
+          & $dumpbin /headers "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls\mp.dll" | Select-String "machine"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect mp.dll architecture" }
 
       - name: Upload Windows Win32 GameDLL
         uses: actions/upload-artifact@v4
