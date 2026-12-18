@@ -24,18 +24,13 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      - name: Fetch submodules with retry
-        shell: pwsh
-        working-directory: third_party/ReGameDLL_CS
-        run: |
-          for ($attempt = 1; $attempt -le 5; $attempt++) {
-            git submodule sync --recursive
-            git submodule update --init --recursive
-            if ($LASTEXITCODE -eq 0) { exit 0 }
-            if ($attempt -eq 5) { throw "Submodule checkout failed after $attempt attempts" }
-            Write-Host "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
-            Start-Sleep -Seconds 20
-          }
+      - name: Checkout pinned CSSDK submodule
+        uses: actions/checkout@v4
+        with:
+          repository: s1lentq/CSSDK
+          ref: a09ee092843489fa95a8c002a44860427812094c
+          path: third_party/ReGameDLL_CS/regamedll/extra/cssdk
+          fetch-depth: 1
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
@@ -85,22 +80,13 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      - name: Fetch submodules with retry
-        shell: bash
-        working-directory: third_party/ReGameDLL_CS
-        run: |
-          for attempt in 1 2 3 4 5; do
-            git submodule sync --recursive
-            if git submodule update --init --recursive; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 5 ]; then
-              echo "Submodule checkout failed after $attempt attempts"
-              exit 1
-            fi
-            echo "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
-            sleep 20
-          done
+      - name: Checkout pinned CSSDK submodule
+        uses: actions/checkout@v4
+        with:
+          repository: s1lentq/CSSDK
+          ref: a09ee092843489fa95a8c002a44860427812094c
+          path: third_party/ReGameDLL_CS/regamedll/extra/cssdk
+          fetch-depth: 1
 
       - name: Install build dependencies
         run: |
