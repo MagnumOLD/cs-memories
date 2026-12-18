@@ -42,7 +42,8 @@ class WadTests(unittest.TestCase):
             report = extract_wad3(wad, root / "out")
             self.assertEqual(report["exported_count"], 1)
             self.assertEqual(wad.read_bytes(), before)
-            self.assertEqual(Image.open(root / "out" / "0000_TEST.png").size, (8, 8))
+            with Image.open(root / "out" / "0000_TEST.png") as image:
+                self.assertEqual(image.size, (8, 8))
 
     def test_masked_texture_keeps_palette_transparency(self):
         with tempfile.TemporaryDirectory() as temp:
