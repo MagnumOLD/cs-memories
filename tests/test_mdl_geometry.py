@@ -87,7 +87,7 @@ class MdlGeometryTests(unittest.TestCase):
             data.extend(bone)
             sequence_offset = len(data)
             descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
-                b"walk".ljust(32, b"\\0"), 30.0,
+                b"walk".ljust(32, b"\0"), 30.0,
                 1, 2, 3, 0, 0, 3, 0, 0, 0, 0,
                 0.0, 0.0, 0.0, 0, 0,
                 -1.0, -2.0, -3.0, 1.0, 2.0, 3.0,
@@ -120,7 +120,7 @@ class MdlGeometryTests(unittest.TestCase):
                 1.0, 1.0, 1.0, 1.0, 1.0, 1.0))
             sequence_offset = len(data)
             descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
-                b"bad".ljust(32, b"\\0"), 30.0,
+                b"bad".ljust(32, b"\0"), 30.0,
                 1, 2, 3, 0, 0, 2, 0, 0, 0, 0,
                 0.0, 0.0, 0.0, 0, 0,
                 -1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
@@ -143,7 +143,7 @@ class MdlGeometryTests(unittest.TestCase):
             data = bytearray(path.read_bytes())
             sequence_offset = len(data)
             descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
-                b"external".ljust(32, b"\\0"), 30.0,
+                b"external".ljust(32, b"\0"), 30.0,
                 1, 2, 3, 0, 0, 10, 0, 0, 0, 0,
                 0.0, 0.0, 0.0, 0, 0,
                 -1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
