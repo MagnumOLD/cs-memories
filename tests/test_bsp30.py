@@ -74,7 +74,7 @@ class BspTests(unittest.TestCase):
             entities = (b'{ "classname" "worldspawn" "wad" "halflife.wad" }'
                         b'{ "classname" "info_player_start" "origin" "100 200 300" }'
                         b'{ "classname" "info_player_deathmatch" "origin" "-100 0 16" }'
-                        b'{ "classname" "func_bomb_target" "origin" "500 600 0" }\\0')
+                        b'{ "classname" "func_bomb_target" "origin" "500 600 0" }\0')
             make_bsp(path, entities)
             result = inspect_bsp(path)
             summary = result["entity_summary"]
@@ -88,7 +88,7 @@ class BspTests(unittest.TestCase):
             path = Path(temp) / "brush-entities.bsp"
             entities = (b'{ "classname" "worldspawn" }'
                         b'{ "classname" "func_bomb_target" "model" "*1" }'
-                        b'{ "classname" "func_buyzone" "model" "*0" }\\0')
+                        b'{ "classname" "func_buyzone" "model" "*0" }\0')
             world_model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
             brush_model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
             make_bsp(path, entities, world_model + brush_model)
