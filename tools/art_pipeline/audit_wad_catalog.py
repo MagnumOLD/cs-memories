@@ -78,17 +78,65 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
         if not entry.get("name") or str(entry.get("name")).casefold() in unresolved_names
     )
     matched_external_face_references = external_face_reference_count - unresolved_external_face_references
+    usage_geometry = {}
+    external_by_index = {entry.get("index"): entry for entry in external}
+    for face in bsp.get("face_texture_mappings", []):
+        texture_index = face.get("miptex_index")
+        if texture_index not in external_by_index:
+            continue
+        aggregate = usage_geometry.setdefault(texture_index, {
+            "face_indices": [], "total_polygon_area": 0.0,
+            "world_min": [math.inf, math.inf, math.inf],
+            "world_max": [-math.inf, -math.inf, -math.inf],
+            "uv_min": [math.inf, math.inf], "uv_max": [-math.inf, -math.inf],
+        })
+        aggregate["face_indices"].append(int(face.get("face_index", -1)))
+        area = face.get("polygon_area")
+        if isinstance(area, (int, float)) and math.isfinite(area) and area > 0:
+            aggregate["total_polygon_area"] += float(area)
+        for vertex in face.get("vertices", []):
+            position, uv = vertex.get("position"), vertex.get("uv_wrapped")
+            if isinstance(position, list) and len(position) == 3:
+                for axis, value in enumerate(position):
+                    if isinstance(value, (int, float)) and math.isfinite(value):
+                        aggregate["world_min"][axis] = min(aggregate["world_min"][axis], float(value))
+                        aggregate["world_max"][axis] = max(aggregate["world_max"][axis], float(value))
+            if isinstance(uv, list) and len(uv) == 2:
+                for axis, value in enumerate(uv):
+                    if isinstance(value, (int, float)) and math.isfinite(value):
+                        aggregate["uv_min"][axis] = min(aggregate["uv_min"][axis], float(value))
+                        aggregate["uv_max"][axis] = max(aggregate["uv_max"][axis], float(value))
+
     texture_usage = []
+    usage_consistency_errors = []
+    has_face_mappings = isinstance(bsp.get("face_texture_mappings"), list)
     for entry in external:
         texture_name = entry.get("name")
         normalized_name = str(texture_name).casefold() if texture_name else None
         sources_for_name = wad_by_name.get(normalized_name, []) if normalized_name else []
+        geometry = usage_geometry.get(entry.get("index"), {})
+        mapped_face_count = len(geometry.get("face_indices", [])) if has_face_mappings else None
+        declared_face_count = max(0, int(entry.get("face_reference_count", 0) or 0))
+        mapping_count_matches = mapped_face_count == declared_face_count if mapped_face_count is not None else None
+        if mapping_count_matches is False:
+            usage_consistency_errors.append({
+                "texture_index": entry.get("index"), "name": texture_name,
+                "declared_face_count": declared_face_count, "mapped_face_count": mapped_face_count,
+            })
+        world_min, world_max = geometry.get("world_min"), geometry.get("world_max")
+        uv_min, uv_max = geometry.get("uv_min"), geometry.get("uv_max")
+        has_geometry = mapped_face_count is not None and mapped_face_count > 0
         texture_usage.append({
             "texture_index": entry.get("index"),
             "name": texture_name,
             "width": entry.get("width"),
             "height": entry.get("height"),
-            "face_reference_count": max(0, int(entry.get("face_reference_count", 0) or 0)),
+            "face_reference_count": declared_face_count,
+            "face_mapping_count": mapped_face_count,
+            "face_mapping_count_matches": mapping_count_matches,
+            "total_polygon_area": geometry.get("total_polygon_area", 0.0) if has_geometry else None,
+            "world_bounds": {"min": world_min, "max": world_max} if has_geometry and all(math.isfinite(v) for v in world_min + world_max) else None,
+            "uv_wrapped_bounds": {"min": uv_min, "max": uv_max} if has_geometry and all(math.isfinite(v) for v in uv_min + uv_max) else None,
             "status": "unnamed" if not texture_name else ("matched" if normalized_name in available else "missing"),
             "source_wads": sorted({item["source"] for item in sources_for_name}),
         })
@@ -112,6 +160,7 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
         "external_face_reference_count": external_face_reference_count,
         "matched_external_face_reference_count": matched_external_face_references,
         "external_texture_usage": texture_usage,
+        "texture_usage_consistency_errors": usage_consistency_errors,
         "unresolved_external_face_references": unresolved_external_face_references,
         "status": "complete" if not missing and not unnamed_external_slots and not dimension_conflicts else "incomplete",
         "note": (
