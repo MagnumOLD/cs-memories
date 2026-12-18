@@ -75,9 +75,24 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
     unresolved_external_face_references = sum(
         max(0, int(entry.get("face_reference_count", 0) or 0))
         for entry in external
-        if entry.get("name") is None or str(entry.get("name")).casefold() in unresolved_names
+        if not entry.get("name") or str(entry.get("name")).casefold() in unresolved_names
     )
     matched_external_face_references = external_face_reference_count - unresolved_external_face_references
+    texture_usage = []
+    for entry in external:
+        texture_name = entry.get("name")
+        normalized_name = str(texture_name).casefold() if texture_name else None
+        sources_for_name = wad_by_name.get(normalized_name, []) if normalized_name else []
+        texture_usage.append({
+            "texture_index": entry.get("index"),
+            "name": texture_name,
+            "width": entry.get("width"),
+            "height": entry.get("height"),
+            "face_reference_count": max(0, int(entry.get("face_reference_count", 0) or 0)),
+            "status": "unnamed" if not texture_name else ("matched" if normalized_name in available else "missing"),
+            "source_wads": sorted({item["source"] for item in sources_for_name}),
+        })
+    texture_usage.sort(key=lambda item: (-item["face_reference_count"], str(item["name"] or "")))
 
     return {
         "source_bsp": bsp.get("source"),
@@ -96,6 +111,7 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
         "dimension_conflicts": dimension_conflicts,
         "external_face_reference_count": external_face_reference_count,
         "matched_external_face_reference_count": matched_external_face_references,
+        "external_texture_usage": texture_usage,
         "unresolved_external_face_references": unresolved_external_face_references,
         "status": "complete" if not missing and not unnamed_external_slots and not dimension_conflicts else "incomplete",
         "note": (
