@@ -150,7 +150,7 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
                             "face_uv_area": face_uv_area,
                             "overlap_fraction": intersection_area / face_uv_area,
                             "landmark_coverage": intersection_area / ((u1 - u0) * (v1 - v0)),
-                            "world_centroid": face.get("polygon_vertex_average"),
+                            "world_vertex_average": face.get("polygon_vertex_average"),
                             "world_bounds": _face_world_bounds(face),
                         })
             unique_faces = sorted({item["face_index"] for item in matches if item["face_index"] is not None})
