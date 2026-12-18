@@ -7,6 +7,8 @@ HEADER_SIZE = 244
 BODY_PART = struct.Struct("<64siii")
 STUDIO_MODEL = struct.Struct("<64sif10i")
 STUDIO_MESH = struct.Struct("<5i")
+STUDIO_BONE = struct.Struct("<32sii6i6f6f")
+STUDIO_HITBOX = struct.Struct("<ii6f")
 MAX_RECORDS = 100_000
 MAX_TRIANGLES = 2_000_000
 
@@ -74,6 +76,39 @@ def inspect_mdl_geometry(path: Path) -> dict:
                          ("bodyparts", num_bodyparts)):
         if count < 0 or count > MAX_RECORDS:
             raise MdlGeometryError(f"MDL {label} count is invalid: {count}")
+    bones = []
+    if num_bones:
+        _range(data, bone_index, num_bones * STUDIO_BONE.size, "MDL bone table", declared)
+        for i in range(num_bones):
+            v = STUDIO_BONE.unpack_from(data, bone_index + i * STUDIO_BONE.size)
+            parent = v[1]
+            if parent < -1 or parent >= num_bones or parent == i:
+                raise MdlGeometryError(f"Bone {_name(v[0])!r} has invalid parent index {parent}")
+            bones.append({"bone_index": i, "name": _name(v[0]), "parent_index": parent,
+                          "flags": v[2], "controllers": list(v[3:9]),
+                          "base_values": list(v[9:15]), "channel_scales": list(v[15:21])})
+        for i, bone in enumerate(bones):
+            seen, parent = {i}, bone["parent_index"]
+            while parent != -1:
+                if parent in seen:
+                    raise MdlGeometryError("MDL bone hierarchy contains a cycle")
+                seen.add(parent)
+                parent = bones[parent]["parent_index"]
+
+    hitboxes = []
+    if num_hitboxes:
+        _range(data, hitbox_index, num_hitboxes * STUDIO_HITBOX.size, "MDL hitbox table", declared)
+        for i in range(num_hitboxes):
+            bone, group, *coords = STUDIO_HITBOX.unpack_from(data, hitbox_index + i * STUDIO_HITBOX.size)
+            if bone < 0 or bone >= num_bones:
+                raise MdlGeometryError(f"Hitbox {i} references invalid bone index {bone}")
+            mins, maxs = coords[:3], coords[3:]
+            if any(mins[j] > maxs[j] for j in range(3)):
+                raise MdlGeometryError(f"Hitbox {i} has inverted bounds")
+            hitboxes.append({"hitbox_index": i, "bone_index": bone, "bone_name": bones[bone]["name"],
+                             "group": group, "min": mins, "max": maxs,
+                             "dimensions": [maxs[j] - mins[j] for j in range(3)]})
+
     if num_bodyparts and (bodypart_index < HEADER_SIZE or bodypart_index + num_bodyparts * BODY_PART.size > declared):
         raise MdlGeometryError("MDL bodypart table points outside the file")
 
@@ -96,7 +131,7 @@ def inspect_mdl_geometry(path: Path) -> dict:
             # Vertex and normal arrays are 3-byte packed vectors; the parallel info arrays are byte indices.
             if vertex_count:
                 _range(data, vertex_offset, vertex_count * 12, f"Model {model_name} vertex array", declared)
-                _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)
+                _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)\n                vertices = [list(struct.unpack_from("<3f", data, vertex_offset + i * 12)) for i in range(vertex_count)]\n                vertex_bones = list(data[vertex_info_offset:vertex_info_offset + vertex_count])\n                if num_bones and any(b >= num_bones for b in vertex_bones):\n                    raise MdlGeometryError(f"Model {model_name!r} references an invalid vertex bone")
             if normal_count:
                 _range(data, normal_offset, normal_count * 12, f"Model {model_name} normal array", declared)
                 _range(data, normal_info_offset, normal_count, f"Model {model_name} normal-bone array", declared)
