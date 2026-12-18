@@ -44,6 +44,8 @@ For the three 256×256 target textures, the shared main red graffiti was measure
 
 These boxes are stored as directly consumable positional landmark manifests: [SandRoadTgt](landmarks/de_dust2/SandRoadTgt.json), [SandRoadTgtA](landmarks/de_dust2/SandRoadTgtA.json), and [SandRoadTgtB](landmarks/de_dust2/SandRoadTgtB.json). The comparison gate allows at most 1% normalized center displacement and requires at least 0.85 bounding-box IoU. This checks placement, not semantic recognition or pixel-perfect paint shape; final visual review remains mandatory.
 
+Additional source-side graffiti and chalk regions are recorded in [SandWllDoor2](landmarks/de_dust2/SandWllDoor2.json) (the “NO EXIT” chalk), [SandWllWndw2](landmarks/de_dust2/SandWllWndw2.json), [SandWllWndw3](landmarks/de_dust2/SandWllWndw3.json), and [csSandWall2](landmarks/de_dust2/csSandWall2.json). These are conservative region bounds for positional checks; they do not claim OCR or semantic segmentation.
+
 All 28 extracted Dust-specific PNGs have unique pixel content. None has non-opaque pixels in the extracted image. This is specific to this WAD and does not imply that decals or other game texture archives lack alpha masks.
 
 ## Modernization rule
