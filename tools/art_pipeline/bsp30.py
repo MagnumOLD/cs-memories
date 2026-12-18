@@ -169,11 +169,32 @@ def inspect_bsp(path: Path) -> dict:
             extents = [math.ceil(max(sv) / 16) * 16 - mins[0], math.ceil(max(tv) / 16) * 16 - mins[1]]
         else:
             mins, extents = None, None
+        area = 0.0
+        centroid = None
+        if len(polygon) >= 3:
+            points = [item["position"] for item in polygon]
+            cross_sum = [0.0, 0.0, 0.0]
+            for i, point in enumerate(points):
+                nxt = points[(i + 1) % len(points)]
+                cross_sum[0] += point[1] * nxt[2] - point[2] * nxt[1]
+                cross_sum[1] += point[2] * nxt[0] - point[0] * nxt[2]
+                cross_sum[2] += point[0] * nxt[1] - point[1] * nxt[0]
+            area = 0.5 * math.sqrt(sum(value * value for value in cross_sum))
+            centroid = [round(sum(point[axis] for point in points) / len(points), 6) for axis in range(3)]
         mappings.append({"face_index": face_index, "plane_index": plane_index, "side": side,
                          "texinfo_index": texinfo_index, "miptex_index": miptex_index,
                          "texture_name": texture["name"], "texture_flags": tex_flags,
-                         "texture_mins_16": mins, "texture_extents_16": extents, "vertices": polygon})
+                         "texture_mins_16": mins, "texture_extents_16": extents,
+                         "polygon_area": round(area, 6), "polygon_vertex_average": centroid,
+                         "vertices": polygon})
 
+    all_positions = [item["position"] for mapping in mappings for item in mapping["vertices"]]
+    world_bounds = None
+    if all_positions:
+        world_bounds = {
+            "min": [round(min(point[axis] for point in all_positions), 6) for axis in range(3)],
+            "max": [round(max(point[axis] for point in all_positions), 6) for axis in range(3)],
+        }
     for entry in texture_entries:
         if entry["name"] is not None:
             entry["face_reference_count"] = usage.get(entry["name"], 0)
@@ -190,6 +211,12 @@ def inspect_bsp(path: Path) -> dict:
             x["name"] for x in texture_entries if not x["embedded"] and x["name"] is not None
         ),
         "textures": texture_entries,
+        "geometry_summary": {
+            "face_count": len(mappings),
+            "total_face_area": round(sum(item["polygon_area"] for item in mappings), 6),
+            "world_bounds_from_faces": world_bounds,
+            "degenerate_face_indices": [item["face_index"] for item in mappings if item["polygon_area"] <= 1e-8],
+        },
         "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
         "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
         "entity_summary": {"total": len(entities), "class_counts": dict(sorted(entity_counts.items())),
