@@ -1,0 +1,101 @@
+# Renderer feasibility and integration strategy
+
+**Status:** source-level feasibility assessment; no modern renderer has been implemented yet.
+
+## Executive decision
+
+Xash3D FWGS exposes a renderer-module boundary. The engine core loads a renderer implementation through a versioned renderer interface, while the repository contains separate OpenGL, software, and null renderers. This gives Counter-Strike: Memories a realistic isolation boundary for graphics work without rewriting the GoldSrc-compatible runtime first.
+
+The recommended first implementation is **an optional shader-capable fork of the existing OpenGL renderer**, kept behind the existing renderer-module boundary and retaining the legacy rendering path as a fallback. A fully independent Vulkan backend should not be the first milestone: the engine-facing renderer contract is inherited from a legacy engine and must be audited for API assumptions before choosing a lower-level graphics API.
+
+This is a feasibility decision, not a claim that upstream Xash3D already has PBR, Vulkan, physically based materials, modern shadowing, or a ready-made shader pipeline.
+
+## Verified upstream architecture
+
+The pinned engine source is Xash3D FWGS commit `8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c`.
+
+Relevant upstream source locations:
+
+- [Renderer interface](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/ref_api.h) — versioned engine/renderer contract.
+- [Renderer lifecycle manager](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/client/ref_common.c) — renderer loading and interface exchange.
+- [OpenGL renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/gl) — hardware rendering path.
+- [Software renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/soft) — compatibility/reference fallback.
+- [Null renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/null) — headless backend.
+- [Client-facing render API](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/common/render_api.h) — extension surface exposed to client code.
+
+Upstream release notes also document the separation of the OpenGL renderer into a `ref_gl` library and support for multiple rendering APIs. The architecture is therefore modular at the renderer boundary; that does not mean every backend has equivalent features.
+
+## Integration options
+
+### Option A — extend the existing OpenGL renderer (recommended first)
+
+Advantages:
+- preserves the established GoldSrc world, model, lightmap, decal, and transparency paths;
+- allows shader-based materials to be introduced incrementally;
+- keeps the legacy path available for unsupported hardware and old assets;
+- minimizes the number of engine-core and ABI changes.
+
+Risks:
+- parts of the existing renderer may rely on fixed-function state and legacy material assumptions;
+- modern passes must coexist with BSP lightmaps, dynamic lights, water, decals, particles, studio models, and translucent surfaces;
+- renderer internals are tightly coupled to Xash3D data structures and must be kept synchronized with the pinned upstream revision.
+
+### Option B — a separate renderer module
+
+Advantages:
+- isolates experimental graphics code and allows explicit backend selection;
+- can be developed without destabilizing the compatibility renderer;
+- makes rollback straightforward.
+
+Risks:
+- the complete renderer interface must be implemented, not just a world-surface shader;
+- a new module still receives legacy engine data and must correctly reproduce all required behavior;
+- a separate module does not automatically provide Vulkan or remove the compatibility constraints of the interface.
+
+**Decision:** begin with an optional shader path inside a project-owned renderer fork. Keep the standard OpenGL and software renderers intact. Re-evaluate a separate backend only after the material and scene contracts are proven.
+
+## Target rendering architecture
+
+1. **GoldSrc compatibility input:** BSP, MDL, WAD, entity, lightmap, and legacy texture data remain the authoritative gameplay and fallback inputs.
+2. **Project asset metadata:** sidecar manifests map original asset identifiers and texture names to authored material sets. No proprietary source asset is copied into the public repository.
+3. **Material resolver:** resolves optional base-color, tangent-space normal, roughness, metalness, ambient-occlusion, and height inputs. Missing channels fall back to legacy rendering.
+4. **Legacy-compatible scene path:** original BSP surfaces, lightmaps, decals, water, sprites, and studio models continue to render when no project material is available.
+5. **Optional modern passes:** material shading first; then controlled shadowing, ambient occlusion, reflections, and post-processing as separate measured features.
+6. **Diagnostics:** per-pass GPU time, CPU submission time, draw calls, texture memory, shader fallback counts, and frame-time percentiles.
+
+Height data must initially be treated as a material input for parallax or normal reconstruction experiments, not as permission to alter collision or gameplay geometry. True displacement is deferred until BSP surface mapping, collision separation, and silhouette validation are reliable.
+
+## Fidelity and gameplay invariants
+
+- BSP collision, player movement, spawn positions, bombsite volumes, buy zones, and line-of-sight behavior remain authoritative.
+- Visual mesh replacements may add detail but cannot silently change passage widths, cover, sight lines, or player-scale proportions.
+- Original texture landmarks (cracks, chips, scratches, wear, markings) retain their source UV correspondence and must pass the asset landmark review.
+- Original model skeletons, hitboxes, attachment points, animation timing, and per-frame motion are regression inputs.
+- Lighting and post-processing may improve readability but must not hide silhouettes, obscure targets, or introduce competitive visual advantages that change gameplay.
+- Every modern feature must have a legacy fallback and a measurable performance budget.
+
+## Implementation gates
+
+| Gate | Deliverable | Acceptance condition |
+|---|---|---|
+| R0 — pinned baseline | reproducible renderer build and runtime capture | pinned engine loads the approved Dust2 baseline with the original renderer |
+| R1 — renderer fork | project-owned OpenGL renderer build | same map/model scene renders through the fork; legacy output remains selectable |
+| R2 — material sidecars | manifest schema and resolver | one test material resolves correctly; absent channels fall back without visual corruption |
+| R3 — shader material | base color + normal + roughness path | stable lighting, correct UVs/tangents, no gameplay or asset-source mutation |
+| R4 — lighting | shadow/AO/reflection experiments | per-feature toggles, visual review, GPU/CPU timing, fallback behavior |
+| R5 — release gate | compatibility and performance report | no renderer crash, no map regression, measured frame-time and memory budget |
+
+## Explicitly unproven
+
+- No PBR renderer is present in upstream Xash3D by virtue of selecting it as the engine.
+- No Vulkan renderer has been built or validated for this project.
+- No shader-based Dust2 scene has been implemented yet.
+- No performance or input-latency claim can be made until a runnable project build and repeatable test scene exist.
+- The pinned revision's exact interface and build-system details must be checked from the pinned checkout before modifying renderer code; current upstream documentation is not a substitute for that compile-time audit.
+
+## Research references
+
+- [Xash3D FWGS renderer system overview](https://deepwiki.com/FWGS/xash3d-fwgs/3-rendering-system) — secondary architectural overview identifying the renderer lifecycle manager, versioned interface, and OpenGL/software/null modules.
+- [Upstream renderer API header](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/ref_api.h).
+- [Upstream client render API header](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/common/render_api.h).
+- [Upstream release notes](https://github.com/FWGS/xash3d-fwgs/releases) — renderer modularization and separate OpenGL renderer library are documented upstream.
