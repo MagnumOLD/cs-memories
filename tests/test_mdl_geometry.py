@@ -41,6 +41,10 @@ class MdlGeometryTests(unittest.TestCase):
             tri = result["bodyparts"][0]["models"][0]["meshes"][0]["triangles"][0]
             self.assertEqual([v["s"] for v in tri], [0, 16, 16])
             self.assertEqual([v["t"] for v in tri], [0, 0, 16])
+            model = result["bodyparts"][0]["models"][0]
+            self.assertEqual(model["vertices_model_space"][1], [0.0, 0.0, 0.0])
+            self.assertEqual(model["vertex_bounds_model_space"]["dimensions"], [0.0, 0.0, 0.0])
+            self.assertFalse(result["coordinate_policy"]["rescale_applied"])
 
     def test_rejects_bad_header(self):
         with tempfile.TemporaryDirectory() as temp:
