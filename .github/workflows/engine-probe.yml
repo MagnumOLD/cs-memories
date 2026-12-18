@@ -1,0 +1,74 @@
+name: Engine compatibility probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/engine-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-xash3d-windows-x64:
+    name: Build pinned Xash3D FWGS (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Counter-Strike Memories
+        uses: actions/checkout@v4
+
+      - name: Checkout Xash3D FWGS
+        uses: actions/checkout@v4
+        with:
+          repository: FWGS/xash3d-fwgs
+          ref: 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
+          path: engine/xash3d-fwgs
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Download SDL2 development package
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "SDL2-devel-2.32.10-VC.zip"
+          $url = "https://www.libsdl.org/release/SDL2-devel-2.32.10-VC.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $env:RUNNER_TEMP
+          $source = Join-Path $env:RUNNER_TEMP "SDL2-2.32.10"
+          $target = Join-Path $env:GITHUB_WORKSPACE "engine/xash3d-fwgs/SDL2_VC"
+          if (!(Test-Path $source)) { throw "SDL2 package folder not found: $source" }
+          Move-Item -Path $source -Destination $target
+
+      - name: Configure Xash3D FWGS for Windows x64
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat configure -s SDL2_VC -T release --enable-utils --enable-tests --enable-lto --enable-tui -8
+
+      - name: Build Xash3D FWGS
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat build
+
+      - name: Install build into isolated staging directory
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat install --destdir=../../artifacts/xash3d-windows-x64
+
+      - name: Upload engine build
+        uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-fwgs-windows-x64
+          path: artifacts/xash3d-windows-x64
+          if-no-files-found: error
+          retention-days: 14
