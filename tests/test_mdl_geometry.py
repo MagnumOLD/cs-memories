@@ -22,7 +22,7 @@ class MdlGeometryTests(unittest.TestCase):
                          3, normal_info_offset, normal_offset, 0, 0)
         struct.pack_into("<5i", data, mesh_offset, 1, command_offset, 0, 3, 0)
         data[vertex_info_offset:vertex_info_offset + 3] = bytes([0, 0, 0])
-        struct.pack_into("<9f", data, vertex_offset, *([0.0] * 9))
+        struct.pack_into("<9f", data, vertex_offset, 0.0,0.0,0.0, 2.0,0.0,0.0, 0.0,4.0,6.0)
         data[normal_info_offset:normal_info_offset + 3] = bytes([0, 0, 0])
         struct.pack_into("<9f", data, normal_offset, *([0.0] * 9))
         struct.pack_into("<h", data, command_offset, 3)
@@ -42,8 +42,8 @@ class MdlGeometryTests(unittest.TestCase):
             self.assertEqual([v["s"] for v in tri], [0, 16, 16])
             self.assertEqual([v["t"] for v in tri], [0, 0, 16])
             model = result["bodyparts"][0]["models"][0]
-            self.assertEqual(model["vertices_model_space"][1], [0.0, 0.0, 0.0])
-            self.assertEqual(model["vertex_bounds_model_space"]["dimensions"], [0.0, 0.0, 0.0])
+            self.assertEqual(model["vertices_model_space"][1], [2.0, 0.0, 0.0])
+            self.assertEqual(model["vertex_bounds_model_space"]["dimensions"], [2.0, 4.0, 6.0])
             self.assertFalse(result["coordinate_policy"]["rescale_applied"])
 
     def test_rejects_bad_header(self):
