@@ -182,3 +182,71 @@ jobs:
           path: artifacts/xash3d-windows-win32
           if-no-files-found: error
           retention-days: 14
+
+  build-xash3d-linux-x64:
+    name: Build pinned Xash3D FWGS (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Xash3D FWGS
+        uses: actions/checkout@v4
+        with:
+          repository: FWGS/xash3d-fwgs
+          ref: 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
+          path: engine/xash3d-fwgs
+          submodules: false
+          fetch-depth: 1
+
+      - name: Fetch engine submodules with retry
+        working-directory: engine/xash3d-fwgs
+        run: |
+          for attempt in 1 2 3 4 5; do
+            git submodule sync --recursive
+            git submodule update --init --recursive && exit 0
+            if [ "$attempt" -eq 5 ]; then
+              echo "Submodule checkout failed after $attempt attempts" >&2
+              exit 1
+            fi
+            echo "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
+            sleep 20
+          done
+
+      - name: Install Linux x64 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3 libsdl2-dev libfreetype6-dev libopus-dev libbz2-dev libvorbis-dev libopusfile-dev libogg-dev
+
+      - name: Configure Xash3D FWGS for Linux x64
+        working-directory: engine/xash3d-fwgs
+        run: ./waf configure -8 --enable-utils --enable-tests --enable-lto
+
+      - name: Build Xash3D FWGS
+        working-directory: engine/xash3d-fwgs
+        run: ./waf build -j2
+
+      - name: Install build into isolated staging directory
+        working-directory: engine/xash3d-fwgs
+        run: ./waf install --destdir=../../artifacts/xash3d-linux-x64
+
+      - name: Verify installed ELF binaries are x86-64
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file_path; do
+            if file "$file_path" | grep -q 'ELF'; then
+              readelf -h "$file_path" | grep -q 'Class:.*ELF64'
+              readelf -h "$file_path" | grep -q 'Machine:.*Advanced Micro Devices X86-64'
+              echo "Verified ELF64 x86-64: $file_path"
+              count=$((count + 1))
+            fi
+          done < <(find artifacts/xash3d-linux-x64 -type f -print0)
+          test "$count" -gt 0
+
+      - name: Upload Linux x64 engine build
+        uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-fwgs-linux-x64
+          path: artifacts/xash3d-linux-x64
+          if-no-files-found: error
+          retention-days: 14
