@@ -11,8 +11,14 @@ MIPTEX_HEADER = struct.Struct("<16sII4I")
 class Wad3Error(ValueError):
     pass
 
-def _safe_name(raw: bytes) -> str:
-    name = raw.split(b"\0", 1)[0].decode("ascii", errors="replace").strip()
+def _decode_name(raw: bytes) -> str:
+    """Preserve the complete GoldSrc texture name, including animation markers."""
+    return raw.split(b"\0", 1)[0].decode("ascii", errors="replace").strip()
+
+
+def _safe_name(raw: bytes | str) -> str:
+    """Create a filesystem-safe name without changing the catalog identity."""
+    name = _decode_name(raw) if isinstance(raw, bytes) else raw.strip()
     if name.startswith("{"):
         suffix = re.sub(r"[^A-Za-z0-9_.-]+", "_", name[1:])
         return "{" + (suffix or "unnamed")
@@ -36,7 +42,7 @@ def read_wad3(path: Path) -> list[dict[str, Any]]:
         filepos, disksize, size, lump_type, compression, _pad, raw_name = LUMP_HEADER.unpack_from(data, pos)
         if filepos < 0 or disksize < 0 or size < 0 or filepos + disksize > len(data):
             raise Wad3Error(f"Lump {index} has an invalid data range")
-        entries.append({"index": index, "name": _safe_name(raw_name), "offset": filepos,
+        entries.append({"index": index, "name": _decode_name(raw_name), "offset": filepos,
                         "disk_size": disksize, "size": size, "type": lump_type,
                         "compression": compression, "_data": data[filepos:filepos + disksize]})
     return entries
@@ -45,7 +51,7 @@ def decode_miptex(blob: bytes):
     if len(blob) < MIPTEX_HEADER.size:
         raise Wad3Error("Miptex entry is shorter than its header")
     raw_name, width, height, *offsets = MIPTEX_HEADER.unpack_from(blob)
-    name = _safe_name(raw_name)
+    name = _decode_name(raw_name)
     if width <= 0 or height <= 0 or width > 16384 or height > 16384:
         raise Wad3Error(f"{name}: invalid dimensions {width}x{height}")
     pixel_count = width * height
@@ -86,7 +92,7 @@ def extract_wad3(path: Path, output: Path) -> dict[str, Any]:
             continue
         image = Image.frombytes("P", (width, height), pixels)
         image.putpalette(palette)
-        destination = output / f"{entry['index']:04d}_{name}.png"
+        destination = output / f"{entry['index']:04d}_{_safe_name(name)}.png"
         image.save(destination, format="PNG", optimize=False, transparency=255 if name.startswith("{") else None)
         exported.append({"index": entry["index"], "name": name, "width": width,
                          "height": height, "output": destination.name})
