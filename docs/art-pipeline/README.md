@@ -2,21 +2,21 @@
 
 This directory defines the non-destructive asset workflow for Counter-Strike: Memories.
 
-See [original asset source and acquisition](original-asset-source.md) for the verified Steam depot reference, provenance rules, and the separate sourcing requirements for Tuscan.
+See [original asset source and acquisition](original-asset-source.md) for the technical Steam depot reference and provenance rules, and [asset rights and acquisition status](asset-rights-and-acquisition.md) for the current permission gates and Tuscan restrictions.
 
 ## Required per-asset record
 
-Use [asset-manifest.schema.json](asset-manifest.schema.json) and [asset-manifest.template.json](asset-manifest.template.json) to record source provenance, SHA-256, critical landmarks, derivative methods, and validation evidence. Replace all template placeholders; never reuse its example hash or landmarks.
+Use [asset-manifest.schema.json](asset-manifest.schema.json) and [asset-manifest.template.json](asset-manifest.template.json) to record source provenance, SHA-256, critical landmarks, derivative methods, permission evidence, and validation evidence. Replace all template placeholders; never reuse its example hash or landmarks.
 
 ## Workspace separation
 
 Keep three distinct areas in the local production workspace:
 
-1. **Source reference** — read-only files from the user's lawful local installation. Never commit proprietary source assets.
+1. **Source reference** — read-only files for which the project has established lawful access and a documented handling basis. Access alone does not establish derivative or redistribution rights.
 2. **Working project** — editable source project, landmark annotations, UV correspondence, procedural settings, and review captures.
-3. **Derived output** — newly authored game-ready textures, models, materials, and other outputs.
+3. **Derived output** — newly authored game-ready textures, models, materials, and other outputs whose rights are documented.
 
-Do not overwrite source references. Public repository commits may include manifests, scripts, authored project files, and original work created for this project, but must not contain proprietary source assets unless redistribution rights are explicitly established.
+Do not overwrite source references. Public repository commits may include manifests, scripts, authored project files, and original work created for this project, but must not contain proprietary source assets or derivatives unless redistribution rights are explicitly established.
 
 ## Geometry modernization
 
@@ -24,46 +24,53 @@ The mandatory rules for controlled polygon increases, silhouette preservation, u
 
 ## Review gate
 
-A derivative cannot pass until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
+A derivative cannot pass until critical landmarks are accounted for, visual comparison evidence exists, rights to create and distribute the derivative are established, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
 
 ## Included command-line tools
 
 Install dependencies:
-\`\`\`sh
+```sh
 python -m pip install -r requirements-art-pipeline.txt
-\`\`\`
+```
 
 Extract embedded miptex textures from a local WAD3 archive:
-\`\`\`sh
+```sh
 python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-textures --json work/reports/wad3-extraction.json
-\`\`\`
+```
 
 Inspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
-\`\`\`sh
+```sh
 python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
-\`\`\`
+```
 
 Inspect a GoldSrc studio model (MDL v10) and export embedded indexed textures:
-\`\`\`sh
+```sh
 python -m tools.art_pipeline.mdl10 /path/to/v_model.mdl --out work/source-model-textures --json work/reports/v_model-mdl.json
-\`\`\`
+```
 
 Inspect model bodyparts, meshes, triangle strips/fans, and per-corner texture coordinates:
-\`\`\`sh
+```sh
 python -m tools.art_pipeline.mdl_geometry /path/to/v_model.mdl --json work/reports/v_model-geometry.json
-\`\`\`
+```
 
-Compare original and upgraded model geometry reports without automatic alignment or rescaling:\n```sh\npython -m tools.art_pipeline.compare_geometry work/reports/source-geometry.json work/reports/derivative-geometry.json --landmarks work/manifests/model-landmarks.json --json work/reviews/model-geometry.json\n```\n\nThe geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.\n\nCompare an original texture with a newly authored derivative:
-\`\`\`sh
+Compare original and upgraded model geometry reports without automatic alignment or rescaling:
+```sh
+python -m tools.art_pipeline.compare_geometry work/reports/source-geometry.json work/reports/derivative-geometry.json --landmarks work/manifests/model-landmarks.json --json work/reviews/model-geometry.json
+```
+
+The geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.
+
+Compare an original texture with a newly authored derivative:
+```sh
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE
-\`\`\`
+```
 
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
-\`\`\`sh
+```sh
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
-\`\`\`
+```
 
-The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with \`{\` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
+The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with `{` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
 
 The BSP inspector records face polygons, world-space vertex positions, texinfo-derived texture coordinates, normalized wrapped UVs, and 16-unit texture extents. It is read-only. External texture slots remain unresolved until the named WAD archives are scanned.
 
