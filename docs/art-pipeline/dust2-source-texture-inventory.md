@@ -32,7 +32,7 @@ Perceptual search identifies four candidate pairs: `MltryCrteSd` / `MltryCrteSd2
 
 ## Cross-archive duplicate handling
 
-The generic Half-Life WAD contains repeated PNG byte content, as does the decals WAD to a much smaller extent. Do not deduplicate the source archive or discard entries based on pixel hashes: separate WAD entries may have different names, map references, palette intent, or provenance. The duplicate counts are diagnostic only.
+The generic Half-Life WAD contains repeated PNG byte content, as does the decals WAD to a much smaller extent. The normalized texture catalog also finds **285 pixel-identical duplicate entries in 159 groups** across the 3,380 extracted textures, versus **254 byte-identical duplicate entries** in the inventory above. The additional 31 entries decode to the same RGBA pixels despite different PNG byte encodings. Do not deduplicate the source archive or discard entries based on either hash: separate WAD entries may have different names, map references, palette intent, or provenance. The duplicate counts are diagnostic only.
 
 ## Parallel work tracks
 
