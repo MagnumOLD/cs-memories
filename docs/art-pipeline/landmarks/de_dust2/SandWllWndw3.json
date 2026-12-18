@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "texture_name": "SandWllWndw3",
+  "coordinate_space": "normalized image UV; origin at top-left; bounds are [u_min,v_min,u_max,v_max]",
+  "detection_note": "Conservative candidate region measured from the source image and manually checked visually. Region bounds preserve the location of the identifying paint; they are not semantic recognition masks.",
+  "landmarks": [
+    {
+      "id": "upper-window-graffiti",
+      "source_uv_bbox": [
+        0.3046875,
+        0.1125,
+        1,
+        0.55416667
+      ],
+      "derivative_uv_bbox": [
+        0.3046875,
+        0.1125,
+        1,
+        0.55416667
+      ],
+      "max_center_shift": 0.01,
+      "min_iou": 0.8
+    },
+    {
+      "id": "lower-wall-graffiti",
+      "source_uv_bbox": [
+        0.3046875,
+        0.5125,
+        1,
+        0.74583333
+      ],
+      "derivative_uv_bbox": [
+        0.3046875,
+        0.5125,
+        1,
+        0.74583333
+      ],
+      "max_center_shift": 0.01,
+      "min_iou": 0.8
+    },
+    {
+      "id": "green-wall-tag",
+      "source_uv_bbox": [
+        0.03125,
+        0.8125,
+        0.6796875,
+        0.9375
+      ],
+      "derivative_uv_bbox": [
+        0.03125,
+        0.8125,
+        0.6796875,
+        0.9375
+      ],
+      "max_center_shift": 0.01,
+      "min_iou": 0.8
+    }
+  ]
+}
