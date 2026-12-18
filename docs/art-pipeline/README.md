@@ -58,7 +58,7 @@ Compare original and upgraded model geometry reports without automatic alignment
 python -m tools.art_pipeline.compare_geometry work/reports/source-geometry.json work/reports/derivative-geometry.json --landmarks work/manifests/model-landmarks.json --json work/reviews/model-geometry.json
 ```
 
-The geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, named attachment transforms, animation sequence identity/timing/bounds, and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance, per-frame animation motion error or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.
+The geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, named attachment transforms, animation sequence identity/timing/bounds, and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.
 
 Compare an original texture with a newly authored derivative:
 ```sh
