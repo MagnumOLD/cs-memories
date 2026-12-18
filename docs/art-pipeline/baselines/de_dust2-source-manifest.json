@@ -1,0 +1,83 @@
+{
+  "project": "Counter-Strike: Memories",
+  "map": "de_dust2",
+  "accepted_archive": {
+    "filename": "6_de_dust2.zip",
+    "size_bytes": 1133216,
+    "sha256": "75d22f54a76baec3722c7e617cee0398b98199ad874e3b69e7dbb511f54b4736"
+  },
+  "immutable_files": [
+    {
+      "path": "de_dust2.bsp",
+      "size_bytes": 2057288,
+      "sha256": "15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286"
+    },
+    {
+      "path": "de_dust2.nav",
+      "size_bytes": 388040,
+      "sha256": "214bbbc8a53baaf7a1028f1f295a329a134529c1d336f48119f5998fb69f4ac7"
+    },
+    {
+      "path": "de_dust2.res",
+      "size_bytes": 427,
+      "sha256": "8b97792529257541127358cdc70b9dfa58f9c54ba10a288801364fa742eadecf"
+    }
+  ],
+  "bsp": {
+    "version": 30,
+    "entities": 101,
+    "vertices": 6555,
+    "edges": 12837,
+    "surfedges": 24472,
+    "faces": 5383,
+    "texinfos": 638,
+    "submodels": 43,
+    "texture_slots": 44,
+    "embedded_miptex": 15,
+    "wad_backed_slots": 29,
+    "world_bounds": {
+      "min": [
+        -2816,
+        -1664,
+        -320
+      ],
+      "max": [
+        2048,
+        3936,
+        640
+      ]
+    },
+    "worldspawn_wad": [
+      "halflife.wad",
+      "decals.wad",
+      "cs_dust.wad"
+    ],
+    "sky": "des",
+    "ct_spawns": 20,
+    "t_spawns": 20,
+    "bomb_targets": 2,
+    "buy_zones": 2
+  },
+  "nav": {
+    "magic": "0xFEEDFACE",
+    "version": 5,
+    "status": "preserved_unchanged"
+  },
+  "res": {
+    "entries": 19,
+    "sound_paths": 18
+  },
+  "policy": {
+    "source_files_immutable": true,
+    "derivatives_separate": true,
+    "require_hash_lineage": true,
+    "require_texture_landmark_checks": true,
+    "require_geometry_and_gameplay_checks": true,
+    "first_archive_role": "comparison_only"
+  },
+  "outstanding": [
+    "halflife.wad",
+    "decals.wad",
+    "cs_dust.wad"
+  ]
+}
