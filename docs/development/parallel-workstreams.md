@@ -74,6 +74,7 @@
 
 Результаты:
 - landmark manifests;
+- BSP UV face matcher: для каждого landmark выдаёт face indices, repeat-tile offsets, UV overlap/coverage и world bounds;
 - сравнительные изображения и отчёты;
 - критерии приёмки материалов и моделей;
 - перечень отклонений, требующих исправления.
@@ -181,7 +182,7 @@
 
 Одновременно развиваются десять потоков: BSP/пространственная геометрия; текстуры и материалы; landmarks и визуальная идентичность; игровая геометрия и entity invariants; MDL mesh/skeleton; декодирование анимаций; renderer backend; runtime loading и GameDLL; performance instrumentation; CI/package/release. Это не десять последовательных задач: независимые инструменты, тесты и исследовательские прототипы реализуются одновременно, а результаты сходятся в общие manifests и integration gates.
 
-Текущая фактическая база: BSP inspector выдаёт source SHA-256, face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; approved Dust2 source audit сопоставил 29/29 WAD texture slots и 5 226 external face references, baseline self-audit passed; отдельный gameplay auditor сравнивает spawn points, bombsite/buyzone brush volumes и world extents с утверждённым baseline; source-side texture catalog строит image metrics и similarity review candidates; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
+Текущая фактическая база: BSP inspector выдаёт source SHA-256, face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; approved Dust2 source audit сопоставил 29/29 WAD texture slots и 5 226 external face references, baseline self-audit passed; отдельный gameplay auditor сравнивает spawn points, bombsite/buyzone brush volumes и world extents с утверждённым baseline; source-side texture catalog строит image metrics и similarity review candidates; BSP UV landmark matcher связывает source UV regions с реальными BSP face mappings и repeat tiles; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
 
 ## Очерёдность ближайших пакетов
 
