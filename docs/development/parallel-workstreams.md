@@ -20,7 +20,7 @@
 **Задача:** построить каталог оригинальных текстур Dust2 и основу для неразрушающей модернизации.
 
 Работы:
-- сверить все BSP texture slots с WAD-каталогами;
+- сверить все BSP texture slots с WAD-каталогами; (выполнено: 29/29 matched, 5 226/5 226 external face references resolved, zero missing/dimension conflicts);
 - зафиксировать approved baseline SHA-256 и сравнивать CT/T spawn positions, bombsite/buyzone brush bounds и world extents с candidate BSP;
 - определить фактические текстуры, которые использует карта, и частоту использования;
 - построить read-only catalog с source/pixel SHA-256, alpha coverage, entropy, edge density и perceptual near-duplicate candidates;
@@ -31,7 +31,7 @@
 - подготовить процедуры сравнения исходника и производного материала.
 
 Результаты:
-- полный BSP↔WAD reconciliation report;
+- полный BSP↔WAD reconciliation report с per-texture face usage и WAD provenance;
 - approved baseline gameplay invariant manifest и automated BSP gameplay audit;
 - каталог текстур с dimensions, hashes, image metrics и источниками;
 - отчёт по 28 cs_dust texture entries и визуально отмеченным graffiti/door/window/crate variants;
@@ -39,7 +39,7 @@
 - набор манифестов для первых выбранных материалов;
 - визуальные сравнения без потери исходных landmarks.
 
-Зависимости: WAD acquisition и source-side texture catalog выполнены; approved baseline SHA-256 и counts зафиксированы в manifest. Для фактического face usage audit и сравнения candidate map нужен локальный отчёт, собранный из утверждённого BSP.
+Зависимости: WAD acquisition, exact-hash approved BSP acquisition, BSP↔WAD reconciliation и baseline self-audit выполнены. Следующий шаг — использовать per-face UV mappings для выбора поверхностей-кандидатов; сравнение candidate map потребует отдельного candidate BSP report.
 
 ### 2. Геометрия карты и адаптивная детализация
 
@@ -181,7 +181,7 @@
 
 Одновременно развиваются десять потоков: BSP/пространственная геометрия; текстуры и материалы; landmarks и визуальная идентичность; игровая геометрия и entity invariants; MDL mesh/skeleton; декодирование анимаций; renderer backend; runtime loading и GameDLL; performance instrumentation; CI/package/release. Это не десять последовательных задач: независимые инструменты, тесты и исследовательские прототипы реализуются одновременно, а результаты сходятся в общие manifests и integration gates.
 
-Текущая фактическая база: BSP inspector выдаёт source SHA-256, face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; отдельный gameplay auditor сравнивает spawn points, bombsite/buyzone brush volumes и world extents с утверждённым baseline; source-side texture catalog теперь строит image metrics и similarity review candidates; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
+Текущая фактическая база: BSP inspector выдаёт source SHA-256, face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; approved Dust2 source audit сопоставил 29/29 WAD texture slots и 5 226 external face references, baseline self-audit passed; отдельный gameplay auditor сравнивает spawn points, bombsite/buyzone brush volumes и world extents с утверждённым baseline; source-side texture catalog строит image metrics и similarity review candidates; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
 
 ## Очерёдность ближайших пакетов
 
@@ -195,7 +195,7 @@
 | D. Runtime compatibility | 7, 8 | smoke-test harness и согласованные runtime package checks |
 | E. Visual production setup | 1, 2, 3, 4, 5 | шаблоны manifests, landmark review и правила приёмки первых ассетов |
 
-Пакеты A–E выполняются одновременно там, где нет прямой зависимости. Например, отсутствие локального BSP-файла блокирует точную сверку конкретной карты, но не блокирует развитие MDL parser, renderer feasibility, runtime harness или CI.
+Пакеты A–E выполняются одновременно там, где нет прямой зависимости. Approved BSP теперь воспроизводимо извлекается по exact SHA-256 в CI, поэтому map-specific source audit больше не заблокирован; сравнение с модернизированным candidate BSP начнётся после появления candidate map.
 
 ## Контроль интеграции
 
