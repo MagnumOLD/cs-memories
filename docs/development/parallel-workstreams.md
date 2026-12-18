@@ -20,16 +20,21 @@
 **Задача:** построить каталог оригинальных текстур Dust2 и основу для неразрушающей модернизации.
 
 Работы:
-- сверить все BSP texture slots с WAD-каталогами;\n- зафиксировать approved baseline SHA-256 и сравнивать CT/T spawn positions, bombsite/buyzone brush bounds и world extents с candidate BSP;
-- определить фактические текстуры, которые использует карта, и частоту использования;\n- построить read-only catalog с source/pixel SHA-256, alpha coverage, entropy, edge density и perceptual near-duplicate candidates;\n- визуально проверить близкие варианты и не объединять текстуры по perceptual hash;
+- сверить все BSP texture slots с WAD-каталогами;
+- зафиксировать approved baseline SHA-256 и сравнивать CT/T spawn positions, bombsite/buyzone brush bounds и world extents с candidate BSP;
+- определить фактические текстуры, которые использует карта, и частоту использования;
+- построить read-only catalog с source/pixel SHA-256, alpha coverage, entropy, edge density и perceptual near-duplicate candidates;
+- визуально проверить близкие варианты и не объединять текстуры по perceptual hash;
 - группировать текстуры по назначению и визуальным семействам;
 - сохранять palette, masked alpha, исходные пропорции и UV-смысл;
 - создать манифесты происхождения, хэшей и критических деталей;
 - подготовить процедуры сравнения исходника и производного материала.
 
 Результаты:
-- полный BSP↔WAD reconciliation report;\n- approved baseline gameplay invariant manifest и automated BSP gameplay audit;
-- каталог текстур с dimensions, hashes, image metrics и источниками;\n- отчёт по 28 cs_dust texture entries и визуально отмеченным graffiti/door/window/crate variants;
+- полный BSP↔WAD reconciliation report;
+- approved baseline gameplay invariant manifest и automated BSP gameplay audit;
+- каталог текстур с dimensions, hashes, image metrics и источниками;
+- отчёт по 28 cs_dust texture entries и визуально отмеченным graffiti/door/window/crate variants;
 - набор манифестов для первых выбранных материалов;
 - визуальные сравнения без потери исходных landmarks.
 
