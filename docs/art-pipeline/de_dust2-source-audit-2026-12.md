@@ -81,7 +81,7 @@ The table is sorted by descending face-reference count. Zero-face entries are re
 | `SandRoadTgtA` | 256×256 | 0 | cs_dust.wad |
 | `clip` | 16×16 | 0 | halflife.wad |
 
-The six zero-face slots are not silently discarded: animation frames, alternate texture slots, and special-purpose textures may still be required by the original asset set or engine behavior.
+23 of the 29 external texture slots are referenced by at least one BSP face; six have zero face references. The six zero-face slots are not silently discarded: animation frames, alternate texture slots, and special-purpose textures may still be required by the original asset set or engine behavior.
 
 ## Important parser correction
 
