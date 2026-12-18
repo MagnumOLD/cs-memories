@@ -88,6 +88,43 @@ class AuditWadCatalogTests(unittest.TestCase):
         self.assertEqual(usage["USED"]["face_reference_count"], 42)
         self.assertEqual(usage["MISSING"]["status"], "missing")
 
+    def test_aggregates_face_area_world_bounds_and_uv_coverage(self):
+        bsp = {
+            "textures": [
+                {"index": 0, "name": "USED", "external": True, "width": 64, "height": 64,
+                 "face_reference_count": 2},
+                {"index": 1, "name": "ZERO", "external": True, "width": 16, "height": 16,
+                 "face_reference_count": 0}
+            ],
+            "face_texture_mappings": [
+                {"face_index": 10, "miptex_index": 0, "polygon_area": 12.0, "vertices": [
+                    {"position": [0.0, 0.0, 0.0], "uv_wrapped": [0.1, 0.2]},
+                    {"position": [2.0, 0.0, 0.0], "uv_wrapped": [0.8, 0.2]},
+                    {"position": [2.0, 3.0, 0.0], "uv_wrapped": [0.8, 0.9]}
+                ]},
+                {"face_index": 11, "miptex_index": 0, "polygon_area": 8.0, "vertices": [
+                    {"position": [-1.0, 1.0, 1.0], "uv_wrapped": [0.0, 0.0]},
+                    {"position": [1.0, 1.0, 1.0], "uv_wrapped": [0.5, 0.0]},
+                    {"position": [1.0, 2.0, 1.0], "uv_wrapped": [0.5, 0.5]}
+                ]}
+            ]
+        }
+        wads = [{"source": "cs_dust.wad", "exported": [
+            {"name": "USED", "width": 64, "height": 64},
+            {"name": "ZERO", "width": 16, "height": 16}
+        ]}]
+        report = audit_catalog(bsp, wads)
+        self.assertEqual(report["status"], "complete")
+        usage = {item["name"]: item for item in report["external_texture_usage"]}
+        self.assertEqual(usage["USED"]["face_mapping_count"], 2)
+        self.assertTrue(usage["USED"]["face_mapping_count_matches"])
+        self.assertEqual(usage["USED"]["total_polygon_area"], 20.0)
+        self.assertEqual(usage["USED"]["world_bounds"],
+                         {"min": [-1.0, 0.0, 0.0], "max": [2.0, 3.0, 1.0]})
+        self.assertEqual(usage["USED"]["uv_wrapped_bounds"],
+                         {"min": [0.0, 0.0], "max": [0.8, 0.9]})
+        self.assertIsNone(usage["ZERO"]["world_bounds"])
+
     def test_empty_external_catalog_is_complete(self):
         report = audit_catalog({"textures": []}, self.wads)
         self.assertEqual(report["status"], "complete")
