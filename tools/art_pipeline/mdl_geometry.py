@@ -9,6 +9,8 @@ STUDIO_MODEL = struct.Struct("<64sif10i")
 STUDIO_MESH = struct.Struct("<5i")
 STUDIO_BONE = struct.Struct("<32sii6i6f6f")
 STUDIO_HITBOX = struct.Struct("<ii6f")
+STUDIO_SEQUENCE = struct.Struct("<32sf10i3f2i6fi2i2f2f4i")
+STUDIO_ATTACHMENT = struct.Struct("<32sii3f9f")
 MAX_RECORDS = 100_000
 MAX_TRIANGLES = 2_000_000
 
@@ -70,10 +72,11 @@ def inspect_mdl_geometry(path: Path) -> dict:
     num_hitboxes, hitbox_index = struct.unpack_from("<2i", data, 156)
     num_sequences, sequence_index = struct.unpack_from("<2i", data, 164)
     num_textures, texture_index, texture_data_index = struct.unpack_from("<3i", data, 180)
+    num_attachments, attachment_index = struct.unpack_from("<2i", data, 220)
     num_bodyparts, bodypart_index = struct.unpack_from("<2i", data, 204)
     for label, count in (("bones", num_bones), ("hitboxes", num_hitboxes),
                          ("sequences", num_sequences), ("textures", num_textures),
-                         ("bodyparts", num_bodyparts)):
+                         ("bodyparts", num_bodyparts), ("attachments", num_attachments)):
         if count < 0 or count > MAX_RECORDS:
             raise MdlGeometryError(f"MDL {label} count is invalid: {count}")
     bones = []
@@ -108,6 +111,41 @@ def inspect_mdl_geometry(path: Path) -> dict:
             hitboxes.append({"hitbox_index": i, "bone_index": bone, "bone_name": bones[bone]["name"],
                              "group": group, "min": mins, "max": maxs,
                              "dimensions": [maxs[j] - mins[j] for j in range(3)]})
+
+    sequences = []
+    if num_sequences:
+        _range(data, sequence_index, num_sequences * STUDIO_SEQUENCE.size, "MDL sequence table", declared)
+        for i in range(num_sequences):
+            v = STUDIO_SEQUENCE.unpack_from(data, sequence_index + i * STUDIO_SEQUENCE.size)
+            sequences.append({
+                "sequence_index": i, "label": _name(v[0]), "fps": v[1],
+                "flags": v[2], "activity": v[3], "activity_weight": v[4],
+                "event_count": v[5], "event_offset": v[6], "frame_count": v[7],
+                "pivot_count": v[8], "pivot_offset": v[9], "motion_type": v[10],
+                "motion_bone": v[11], "linear_movement": list(v[12:15]),
+                "auto_move_position_offset": v[15], "auto_move_angle_offset": v[16],
+                "bounds_min": list(v[17:20]), "bounds_max": list(v[20:23]),
+                "blend_count": v[23], "animation_offset": v[24],
+                "blend_types": list(v[25:27]), "blend_start": list(v[27:29]),
+                "blend_end": list(v[29:31]), "blend_parent": v[31],
+                "sequence_group": v[32], "entry_node": v[33],
+                "exit_node": v[34], "node_flags": v[35], "next_sequence": v[36]
+            })
+            if v[5] < 0 or v[7] < 0 or v[8] < 0 or v[23] < 0:
+                raise MdlGeometryError(f"Sequence {_name(v[0])!r} has a negative count")
+            if v[17] > v[20] or v[18] > v[21] or v[19] > v[22]:
+                raise MdlGeometryError(f"Sequence {_name(v[0])!r} has inverted bounds")
+
+    attachments = []
+    if num_attachments:
+        _range(data, attachment_index, num_attachments * STUDIO_ATTACHMENT.size, "MDL attachment table", declared)
+        for i in range(num_attachments):
+            v = STUDIO_ATTACHMENT.unpack_from(data, attachment_index + i * STUDIO_ATTACHMENT.size)
+            if v[2] < 0 or v[2] >= num_bones:
+                raise MdlGeometryError(f"Attachment {_name(v[0])!r} references invalid bone index {v[2]}")
+            attachments.append({"attachment_index": i, "name": _name(v[0]), "type": v[1],
+                                "bone_index": v[2], "origin": list(v[3:6]),
+                                "vectors": [list(v[6:9]), list(v[9:12]), list(v[12:15])]})
 
     if num_bodyparts and (bodypart_index < HEADER_SIZE or bodypart_index + num_bodyparts * BODY_PART.size > declared):
         raise MdlGeometryError("MDL bodypart table points outside the file")
@@ -172,11 +210,13 @@ def inspect_mdl_geometry(path: Path) -> dict:
             "studio_id": "IDST", "studio_version": 10,
             "counts": {"bones": num_bones, "hitboxes": num_hitboxes, "sequences": num_sequences,
                        "textures": num_textures, "bodyparts": num_bodyparts,
+                       "attachments": num_attachments,
                        "meshes": total_meshes, "triangles": total_triangles},
-            "bones": bones, "hitboxes": hitboxes, "bodyparts": bodyparts,
+            "bones": bones, "hitboxes": hitboxes, "sequences": sequences,
+            "attachments": attachments, "bodyparts": bodyparts,
             "coordinate_policy": {"units": "original GoldSrc model units", "space": "MDL model-local",
                                   "rescale_applied": False, "note": "Vertex, bone-channel and hitbox values are exported without normalization or axis conversion."},
-            "scope_note": "Decodes geometry, UVs, model-space vertex positions, bone hierarchy and hitbox bounds. Sequence/animation records, attachments and external T.mdl pairing are not yet decoded.",
+            "scope_note": "Decodes geometry, UVs, model-space vertex positions, bone hierarchy and hitbox bounds. Sequence descriptors and attachment transforms are decoded; compressed animation streams, sequence-group payloads and external T.mdl pairing are not yet decoded.",
             "note": "Read-only inspection. The source MDL is never modified."}
 
 def main() -> int:
