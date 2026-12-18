@@ -218,6 +218,57 @@
         }
       },
       "additionalProperties": false
+    },
+    "generation": {
+      "type": "object",
+      "required": [
+        "method",
+        "version",
+        "base_color_upscale",
+        "height_source",
+        "normal_filter",
+        "roughness_model",
+        "metalness_mode",
+        "ao_mode"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "procedural_heuristic",
+            "artist_authored",
+            "external_scan"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_color_upscale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "height_source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normal_filter": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roughness_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metalness_mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ao_mode": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$defs": {
