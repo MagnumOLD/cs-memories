@@ -107,7 +107,7 @@ python -m tools.art_pipeline.match_uv_landmarks work/reports/de_dust2-bsp.json \
   --out work/reports/de_dust2-landmark-surface-matches.json
 ```
 
-The matcher reports BSP face indices, repeat-tile offsets, UV overlap/landmark coverage, face centroids and world bounds. It distinguishes a texture absent from the BSP from a texture whose referenced faces do not sample the marked UV region. This is a geometric UV mapping check, not a rendered visibility test.
+The matcher reports BSP face indices, repeat-tile offsets, UV overlap/landmark coverage, face vertex averages and world bounds. It distinguishes a texture absent from the BSP from a texture whose referenced faces do not sample the marked UV region. This is a geometric UV mapping check, not a rendered visibility test.
 
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
 ```sh
