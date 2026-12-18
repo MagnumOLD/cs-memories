@@ -88,6 +88,17 @@ class BspGameplayAuditTests(unittest.TestCase):
         checks = {item["name"]: item for item in result["checks"]}
         self.assertFalse(checks["bombsite and buy-zone brush volumes"]["passed"])
 
+    def test_rejects_malformed_manifest_counts_and_tolerance(self):
+        original = report()
+        bad_counts = manifest()
+        bad_counts["approved_baseline"]["expected_counts"]["ct_spawns"] = True
+        with self.assertRaisesRegex(BspGameplayAuditError, "expected count"):
+            compare_bsp_gameplay(original, original, bad_counts)
+        bad_tolerance = manifest()
+        bad_tolerance["approved_baseline"]["gameplay_coordinate_tolerance"] = True
+        with self.assertRaisesRegex(BspGameplayAuditError, "coordinate_tolerance"):
+            compare_bsp_gameplay(original, original, bad_tolerance)
+
     def test_rejects_wrong_approved_baseline_hash(self):
         with self.assertRaisesRegex(BspGameplayAuditError, "does not match the approved map"):
             compare_bsp_gameplay(report("0" * 64), report(), manifest())
