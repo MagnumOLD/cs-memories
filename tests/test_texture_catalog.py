@@ -63,9 +63,25 @@ class TextureCatalogTests(unittest.TestCase):
                                    "height": 32, "output": "wall_copy.png"})
             report.write_text(json.dumps(doc), encoding="utf-8")
             result = build_texture_catalog([report], extraction_root)
+            self.assertEqual(len(result["exact_file_duplicate_groups"]), 0)
             self.assertEqual(len(result["exact_pixel_duplicate_groups"]), 1)
             self.assertEqual(result["exact_pixel_duplicate_groups"][0],
                              ["sample.wad::WALL", "sample.wad::WALL_COPY"])
+
+    def test_detects_byte_identical_duplicate_pngs_separately(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            extraction_root, report = self._fixture(root)
+            shutil.copyfile(extraction_root / "sample" / "wall.png",
+                            extraction_root / "sample" / "wall_copy.png")
+            doc = json.loads(report.read_text(encoding="utf-8"))
+            doc["exported"].append({"index": 1, "name": "WALL_COPY", "width": 32,
+                                   "height": 32, "output": "wall_copy.png"})
+            report.write_text(json.dumps(doc), encoding="utf-8")
+            result = build_texture_catalog([report], extraction_root)
+            self.assertEqual(len(result["exact_file_duplicate_groups"]), 1)
+            self.assertEqual(len(result["exact_pixel_duplicate_groups"]), 1)
 
     def test_measures_transparency_coverage(self):
         with tempfile.TemporaryDirectory() as temp:
