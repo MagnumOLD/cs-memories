@@ -380,13 +380,19 @@ jobs:
           set -euo pipefail
           root="$GITHUB_WORKSPACE/artifacts/xash3d-linux-x64"
           test -x "$root/xash3d"
+          # The CLI help path must be testable on a headless CI runner and
+          # without distributing any proprietary game data.
+          mkdir -p "$root/valve"
+          printf 'game "Valve"\n' > "$root/valve/liblist.gam"
           set +e
-          (cd "$root" && timeout 20s ./xash3d -help) > "$RUNNER_TEMP/xash3d-linux-help.log" 2>&1
+          (cd "$root" && env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 20s ./xash3d -console -help) > "$RUNNER_TEMP/xash3d-linux-help.log" 2>&1
           status=$?
           set -e
           cat "$RUNNER_TEMP/xash3d-linux-help.log"
           if [ "$status" -ne 0 ]; then
-            echo "xash3d -help exited with status $status" >&2
+            echo "xash3d -console -help exited with status $status" >&2
+            echo "Dynamic dependencies:" >&2
+            ldd "$root/xash3d" >&2 || true
             exit 1
           fi
           grep -Eiq 'xash|usage|command line|options' "$RUNNER_TEMP/xash3d-linux-help.log"
