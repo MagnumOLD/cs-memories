@@ -43,5 +43,5 @@ class MdlTests(unittest.TestCase):
             with self.assertRaises(MdlError):
                 inspect_mdl(path)
 
-    # Keep the fixed-size studio header intact when assigning the 64-byte model-name field.\n\nif __name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
