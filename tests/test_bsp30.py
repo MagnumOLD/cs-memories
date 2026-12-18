@@ -4,7 +4,7 @@ from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINF
 
 def make_bsp(path):
     lumps = [b""] * LUMP_COUNT
-    lumps[0] = b'{\\n"classname" "worldspawn"\\n"wad" "halflife.wad;cstrike.wad"\\n}\\0'
+    lumps[0] = b'{\n"classname" "worldspawn"\n"wad" "halflife.wad;cstrike.wad"\n}\0'
     texture = struct.pack("<i", 1) + struct.pack("<i", 8)
     texture += struct.pack("<16sII4I", b"STONE", 64, 64, 40, 0, 0, 0)
     lumps[2] = texture
