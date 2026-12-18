@@ -87,10 +87,11 @@ class BspTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "brush-entities.bsp"
             entities = (b'{ "classname" "worldspawn" }'
-                        b'{ "classname" "func_bomb_target" "model" "*0" }'
+                        b'{ "classname" "func_bomb_target" "model" "*1" }'
                         b'{ "classname" "func_buyzone" "model" "*0" }\\0')
-            model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
-            make_bsp(path, entities, model)
+            world_model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
+            brush_model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
+            make_bsp(path, entities, world_model + brush_model)
             summary = inspect_bsp(path)["entity_summary"]
             self.assertEqual(summary["bomb_targets"][0]["brush_model"]["bounds_min"], [-64.0,-32.0,0.0])
             self.assertEqual(summary["buy_zones"][0]["brush_model"]["bounds_max"], [64.0,32.0,96.0])
