@@ -51,9 +51,22 @@ jobs:
       - name: Verify Windows DLL architecture
         shell: pwsh
         run: |
-          $dumpbin = (Get-Command dumpbin.exe -ErrorAction Stop).Source
-          & $dumpbin /headers "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll" | Select-String "machine"
-          if ($LASTEXITCODE -ne 0) { throw "Could not inspect mp.dll architecture" }
+          $dllPath = "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll"
+          $stream = [System.IO.File]::OpenRead($dllPath)
+          try {
+            $reader = [System.IO.BinaryReader]::new($stream)
+            $stream.Position = 0x3C
+            $peOffset = $reader.ReadInt32()
+            $stream.Position = $peOffset
+            $signature = $reader.ReadUInt32()
+            if ($signature -ne 0x00004550) { throw "Invalid PE signature in mp.dll" }
+            $machine = $reader.ReadUInt16()
+            Write-Host ("PE machine: 0x{0:X4}" -f $machine)
+            if ($machine -ne 0x014C) { throw ("Expected x86 PE machine 0x014C, got 0x{0:X4}" -f $machine) }
+          }
+          finally {
+            $stream.Dispose()
+          }
 
       - name: Upload Windows Win32 GameDLL
         uses: actions/upload-artifact@v4
