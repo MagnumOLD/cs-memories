@@ -89,8 +89,14 @@ def inspect_bsp(path: Path) -> dict:
         })
 
     texinfos = _records(lumps[LUMP_TEXINFO], TEXINFO, "Texinfo")
+    for index, info in enumerate(texinfos):
+        if not all(math.isfinite(value) for value in info[:8]):
+            raise Bsp30Error(f"Texinfo {index} contains non-finite texture vectors")
     faces = _records(lumps[LUMP_FACES], FACE, "Face")
     vertices = _records(lumps[LUMP_VERTICES], VERTEX, "Vertex")
+    for index, vertex in enumerate(vertices):
+        if not all(math.isfinite(value) for value in vertex):
+            raise Bsp30Error(f"Vertex {index} contains non-finite coordinates")
     edges = _records(lumps[LUMP_EDGES], EDGE, "Edge")
     surfedges = [x[0] for x in _records(lumps[LUMP_SURFEDGES], I32, "Surfedge")]
     usage, unresolved, mappings = Counter(), 0, []
