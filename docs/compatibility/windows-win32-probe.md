@@ -46,3 +46,14 @@ To assemble the currently validated pair, dispatch the workflow with:
 5. Keep the engine choice provisional until these runtime tests pass.
 
 The x64 client and Linux x64 GameDLL are separate platform artifacts; do not combine them into a Windows runtime package.
+
+## Assembled Windows package
+
+The package assembly workflow completed successfully:
+
+- Run: [50385689140](https://github.com/MagnumOLD/cs-memories/actions/runs/50385689140)
+- Artifact: `cs-memories-win32-compatibility-probe`, ID `17266156398`, approximately 25.5 MB.
+- The artifact was downloaded and inspected locally. It contains 20 files, including the x86 engine executable, engine/renderer/filesystem/menu DLLs, and `cstrike/dlls/mp.dll`.
+- A second independent PE inspection confirmed that `xash3d.exe`, `xash.dll`, `ref_gl.dll`, and `mp.dll` are all PE32 / Intel i386. The three required GoldSrc GameDLL exports are present in `mp.dll`.
+
+The package workflow's required-file and architecture validation passed. This remains a compatibility probe package, not a playable release.
