@@ -189,3 +189,17 @@ GitHub Actions run [50383808431](https://github.com/MagnumOLD/cs-memories/action
 5. Предупреждения компилятора upstream зафиксированы отдельно от ошибок: они не блокируют сборку и не являются доказанной причиной проблем совместимости.
 
 Следующий критерий успешного этапа — не просто зелёные jobs, а запуск одной архитектурно согласованной пары Xash3D + ReGameDLL и подтверждённая загрузка игрового модуля.
+
+
+## Addendum: Windows Win32 compatibility results (2026-12-18)
+
+This addendum supersedes the earlier pending-status notes above for the Windows Win32 build pair.
+
+- Xash3D FWGS Windows x64 and Win32 builds both completed successfully in [engine run 50384088619](https://github.com/MagnumOLD/cs-memories/actions/runs/50384088619).
+- ReGameDLL_CS Windows Win32 and Linux x64 Xash3D-ABI builds both completed successfully in [GameDLL run 50384399701](https://github.com/MagnumOLD/cs-memories/actions/runs/50384399701).
+- The Windows GameDLL PE validation confirmed the required exports `GiveFnptrsToDll`, `GetEntityAPI`, and `GetNewDLLFunctions`.
+- The two Windows Win32 artifacts were assembled and independently validated in [package run 50385689140](https://github.com/MagnumOLD/cs-memories/actions/runs/50385689140). Artifact `cs-memories-win32-compatibility-probe` (ID `17266156398`) contains the x86 client and `cstrike/dlls/mp.dll`. Local PE inspection confirmed the expected x86 architecture and required exports.
+
+The Windows x86 pair is now build- and package-validated. It is **not yet runtime-validated**: Xash3D has not yet been observed loading this GameDLL, and no Counter-Strike match has been started. The engine selection therefore remains provisional.
+
+A Linux x64 Xash3D build job has now been added alongside the Windows jobs so it can be paired with the already successful Linux x64 ReGameDLL artifact. Its result is pending at the time of this addendum.
