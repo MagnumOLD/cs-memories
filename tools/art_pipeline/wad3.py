@@ -84,7 +84,7 @@ def extract_wad3(path: Path, output: Path) -> dict[str, Any]:
         image = Image.frombytes("P", (width, height), pixels)
         image.putpalette(palette)
         destination = output / f"{entry['index']:04d}_{name}.png"
-        image.save(destination, format="PNG", optimize=False)
+        image.save(destination, format="PNG", optimize=False, transparency=255 if name.startswith("{") else None)
         exported.append({"index": entry["index"], "name": name, "width": width,
                          "height": height, "output": destination.name})
     return {"source": path.name, "source_bytes": path.stat().st_size,
