@@ -72,7 +72,7 @@ python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
 
 The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with `{` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
 
-The BSP inspector records face polygons, world-space vertex positions, texinfo-derived texture coordinates, normalized wrapped UVs, and 16-unit texture extents. It is read-only. External texture slots remain unresolved until the named WAD archives are scanned.
+The BSP inspector records face polygons, world-space vertex positions, texinfo-derived texture coordinates, normalized wrapped UVs, and 16-unit texture extents. It is read-only. It distinguishes actual embedded mip data from named WAD-backed miptex placeholders (all-zero mip offsets) and unresolved -1 slots. External WAD-backed textures remain unresolved until the named WAD archives are scanned.
 
 The MDL texture inspector supports embedded 8-bit indexed textures with a 256-color palette. The geometry inspector decodes bodypart/model/mesh tables, triangle strip/fan streams, per-corner UVs, raw model-space vertex coordinates, bone hierarchy/channel data, and hitbox bounds. It explicitly records that no rescaling, normalization, or axis conversion is applied. Sequence/animation records, attachments, and external T.mdl pairing are not yet decoded. Both tools are read-only.
 

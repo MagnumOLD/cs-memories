@@ -5,8 +5,25 @@ from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINF
 def make_bsp(path):
     lumps = [b""] * LUMP_COUNT
     lumps[0] = b'{\n"classname" "worldspawn"\n"wad" "halflife.wad;cstrike.wad"\n}\0'
-    texture = struct.pack("<i", 1) + struct.pack("<i", 8)
-    texture += struct.pack("<16sII4I", b"STONE", 64, 64, 40, 0, 0, 0)
+    embedded_offset = 12
+    width = height = 64
+    mip_sizes = [64 * 64, 32 * 32, 16 * 16, 8 * 8]
+    mip_offsets = []
+    cursor = 40
+    for size in mip_sizes:
+        mip_offsets.append(cursor)
+        cursor += size
+    embedded = struct.pack(
+        "<16sII4I", b"STONE", width, height, *mip_offsets
+    ) + bytes(sum(mip_sizes))
+    external_offset = embedded_offset + len(embedded)
+    external = struct.pack("<16sII4I", b"BRICK_WAD", 128, 128, 0, 0, 0, 0)
+    texture = (
+        struct.pack("<i", 2)
+        + struct.pack("<2i", embedded_offset, external_offset)
+        + embedded
+        + external
+    )
     lumps[2] = texture
     lumps[3] = struct.pack("<9f", 0,0,0, 64,0,0, 64,64,0)
     lumps[6] = TEXINFO.pack(1,0,0,0, 0,1,0,0, 0,0)
@@ -27,11 +44,21 @@ class BspTests(unittest.TestCase):
             path = Path(temp) / "de_dust2.bsp"
             make_bsp(path)
             result = inspect_bsp(path)
-            self.assertEqual(result["texture_count"], 1)
-            self.assertEqual(result["texture_usage"], [{"name": "STONE", "face_reference_count": 1}])
+            self.assertEqual(result["texture_count"], 2)
+            self.assertEqual(result["embedded_texture_count"], 1)
+            self.assertEqual(result["external_texture_slots"], 1)
+            self.assertEqual(result["unresolved_external_face_references"], 0)
+            self.assertEqual(result["external_texture_names"], ["BRICK_WAD"])
+            self.assertEqual(result["texture_usage"], [
+                {"name": "BRICK_WAD", "face_reference_count": 0},
+                {"name": "STONE", "face_reference_count": 1},
+            ])
             self.assertEqual(result["required_wad_archives"], ["halflife.wad", "cstrike.wad"])
             mapping = result["face_texture_mappings"][0]
             self.assertEqual(mapping["texture_name"], "STONE")
+            self.assertTrue(result["textures"][0]["embedded"])
+            self.assertFalse(result["textures"][1]["embedded"])
+            self.assertEqual(result["textures"][1]["storage"], "external_wad")
             self.assertEqual(mapping["vertices"][0]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["vertices"][1]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["texture_mins_16"], [0, 0])

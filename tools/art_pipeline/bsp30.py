@@ -70,11 +70,23 @@ def inspect_bsp(path: Path) -> dict:
             continue
         if offset < 4 + count * 4 or offset + MIPTEX.size > len(texture_lump):
             raise Bsp30Error(f"Texture {index} points outside the texture lump")
-        raw_name, width, height, *_ = MIPTEX.unpack_from(texture_lump, offset)
+        raw_name, width, height, *mip_offsets = MIPTEX.unpack_from(texture_lump, offset)
         name = raw_name.split(b"\0", 1)[0].decode("ascii", errors="replace")
         if width <= 0 or height <= 0 or width > 16384 or height > 16384:
             raise Bsp30Error(f"Texture {index} has invalid dimensions")
-        texture_entries.append({"index": index, "embedded": True, "name": name, "width": width, "height": height})
+        has_mip_data = any(mip_offsets)
+        if has_mip_data:
+            if any(value == 0 for value in mip_offsets):
+                raise Bsp30Error(f"Texture {index} has an incomplete mip chain")
+            for level, mip_offset in enumerate(mip_offsets):
+                mip_width, mip_height = max(1, width >> level), max(1, height >> level)
+                if mip_offset < MIPTEX.size or offset + mip_offset + mip_width * mip_height > len(texture_lump):
+                    raise Bsp30Error(f"Texture {index} mip level {level} points outside the texture lump")
+        texture_entries.append({
+            "index": index, "embedded": has_mip_data, "external": not has_mip_data,
+            "storage": "embedded_bsp" if has_mip_data else "external_wad",
+            "name": name, "width": width, "height": height, "mip_offsets": mip_offsets,
+        })
 
     texinfos = _records(lumps[LUMP_TEXINFO], TEXINFO, "Texinfo")
     faces = _records(lumps[LUMP_FACES], FACE, "Face")
@@ -94,9 +106,9 @@ def inspect_bsp(path: Path) -> dict:
         if miptex_index < 0 or miptex_index >= len(texture_entries):
             raise Bsp30Error(f"Texinfo references missing miptex {miptex_index}")
         texture = texture_entries[miptex_index]
-        if texture["name"] is None:
+        if not texture["embedded"]:
             unresolved += 1
-        else:
+        if texture["name"] is not None:
             usage[texture["name"]] += 1
 
         polygon = []
@@ -137,7 +149,15 @@ def inspect_bsp(path: Path) -> dict:
         "source": path.name, "source_bytes": len(data), "bsp_version": 30, "texture_count": count,
         "embedded_texture_count": sum(x["embedded"] for x in texture_entries),
         "external_texture_slots": sum(not x["embedded"] for x in texture_entries),
-        "unresolved_external_face_references": unresolved, "textures": texture_entries,
+        "unresolved_external_face_references": unresolved,
+        "embedded_face_references": sum(
+            1 for mapping in mappings
+            if texture_entries[mapping["miptex_index"]]["embedded"]
+        ),
+        "external_texture_names": sorted(
+            x["name"] for x in texture_entries if not x["embedded"] and x["name"] is not None
+        ),
+        "textures": texture_entries,
         "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
         "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
         "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized to the embedded texture dimensions; external texture slots remain unresolved.",
