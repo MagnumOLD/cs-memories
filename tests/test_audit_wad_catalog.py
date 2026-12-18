@@ -8,11 +8,11 @@ class AuditWadCatalogTests(unittest.TestCase):
         self.bsp = {
             "source": "de_dust2.bsp",
             "bsp_version": 30,
-            "unresolved_external_face_references": 12,
+            "external_face_reference_count": 15,
             "textures": [
-                {"index": 0, "name": "SandWall", "external": True, "width": 128, "height": 128},
-                {"index": 1, "name": "CRATE", "storage": "external_wad", "width": 64, "height": 64},
-                {"index": 2, "name": None, "embedded": False},
+                {"index": 0, "name": "SandWall", "external": True, "width": 128, "height": 128, "face_reference_count": 5},
+                {"index": 1, "name": "CRATE", "storage": "external_wad", "width": 64, "height": 64, "face_reference_count": 7},
+                {"index": 2, "name": None, "embedded": False, "face_reference_count": 3},
                 {"index": 3, "name": "embedded", "embedded": True},
             ],
         }
@@ -31,12 +31,15 @@ class AuditWadCatalogTests(unittest.TestCase):
         self.assertEqual(report["matched_texture_count"], 2)
         self.assertEqual(report["missing_texture_names"], [])
         self.assertEqual(report["unused_wad_texture_names"], ["unused"])
-        self.assertEqual(report["unresolved_external_face_references"], 12)
+        self.assertEqual(report["external_face_reference_count"], 15)
+        self.assertEqual(report["matched_external_face_reference_count"], 12)
+        self.assertEqual(report["unresolved_external_face_references"], 3)
 
     def test_missing_texture_is_reported(self):
         self.wads[0]["exported"] = self.wads[0]["exported"][:1]
         report = audit_catalog(self.bsp, self.wads)
         self.assertEqual(report["missing_texture_names"], ["crate"])
+        self.assertEqual(report["unresolved_external_face_references"], 10)
 
     def test_dimension_conflict_is_reported(self):
         self.wads[0]["exported"][0]["width"] = 256
@@ -64,6 +67,21 @@ class AuditWadCatalogTests(unittest.TestCase):
         self.assertEqual(report["status"], "complete")
         self.assertEqual(report["matched_texture_count"], 2)
         self.assertEqual(report["missing_texture_names"], [])
+
+    def test_external_face_reference_count_is_distinct_from_unresolved_count(self):
+        bsp = {
+            "textures": [
+                {"index": 0, "name": "USED", "external": True, "face_reference_count": 42},
+                {"index": 1, "name": "MISSING", "external": True, "face_reference_count": 9}
+            ]
+        }
+        wads = [{"source": "halflife.wad", "exported": [
+            {"name": "USED", "width": 32, "height": 32}
+        ]}]
+        report = audit_catalog(bsp, wads)
+        self.assertEqual(report["external_face_reference_count"], 51)
+        self.assertEqual(report["matched_external_face_reference_count"], 42)
+        self.assertEqual(report["unresolved_external_face_references"], 9)
 
     def test_empty_external_catalog_is_complete(self):
         report = audit_catalog({"textures": []}, self.wads)
