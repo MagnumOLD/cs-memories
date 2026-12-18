@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "asset_id": "dust2/wall/example",
+  "asset_type": "texture",
+  "source_reference": {
+    "origin": "local lawful Counter-Strike 1.6 installation",
+    "relative_path": "cstrike/example.wad::EXAMPLE_TEXTURE",
+    "sha256": "REPLACE_WITH_64_HEX_SHA256",
+    "format": "WAD texture",
+    "dimensions": [256, 256],
+    "rights_note": "Local development reference only; do not commit or redistribute the proprietary source file."
+  },
+  "identity_landmarks": [
+    {
+      "id": "crack-main-01",
+      "description": "Main diagonal crack; preserve exact relative position, direction, and branching.",
+      "location": "UV: normalized u=0.18..0.42, v=0.31..0.67",
+      "importance": "critical"
+    },
+    {
+      "id": "wear-edge-01",
+      "description": "Distinct worn patch near the upper-right edge.",
+      "location": "UV: normalized u=0.82..0.96, v=0.05..0.22",
+      "importance": "major"
+    }
+  ],
+  "derivative": {
+    "relative_path": "assets/derived/dust2/wall/example/",
+    "method": "Describe the non-destructive upscale/reconstruction and material-authoring steps.",
+    "maps": ["albedo", "normal", "roughness", "height"],
+    "coordinate_mapping": "Same UV layout as source; no coordinate remapping."
+  },
+  "validation": {
+    "status": "not_started",
+    "checks": [
+      { "name": "Landmark position comparison", "result": "pending" },
+      { "name": "Color/composition comparison", "result": "pending" },
+      { "name": "In-game scale and lighting review", "result": "pending" },
+      { "name": "Gameplay readability review", "result": "pending" }
+    ]
+  }
+}
