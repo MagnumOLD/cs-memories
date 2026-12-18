@@ -112,6 +112,23 @@ def _hitboxes(document: dict, label: str) -> dict[str, dict]:
     return result
 
 
+def _named_records(document: dict, field: str, label: str) -> dict[str, dict]:
+    raw = document.get(field, [])
+    if not isinstance(raw, list):
+        raise GeometryComparisonError(f"{label} {field} must be an array")
+    result = {}
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise GeometryComparisonError(f"{label} {field} record {index} is malformed")
+        identity = item.get("name", item.get("label"))
+        if not isinstance(identity, str) or not identity:
+            raise GeometryComparisonError(f"{label} {field} record {index} has no identity")
+        if identity in result:
+            raise GeometryComparisonError(f"{label} {field} contains duplicate identity {identity!r}")
+        result[identity] = item
+    return result
+
+
 def _bounds_comparison(source: dict, derivative: dict, absolute: float, relative: float) -> dict:
     dimensions_source = [source["max"][i] - source["min"][i] for i in range(3)]
     dimensions_derivative = [derivative["max"][i] - derivative["min"][i] for i in range(3)]
@@ -210,6 +227,39 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
     }
     landmark_results = _landmark_results(landmarks_path, absolute_tolerance)
 
+    source_attachments = _named_records(source_doc, "attachments", "Source")
+    derivative_attachments = _named_records(derivative_doc, "attachments", "Derivative")
+    missing_attachments = sorted(set(source_attachments) - set(derivative_attachments))
+    added_attachments = sorted(set(derivative_attachments) - set(source_attachments))
+    attachment_results = {}
+    for name in sorted(set(source_attachments) & set(derivative_attachments)):
+        left, right = source_attachments[name], derivative_attachments[name]
+        left_origin = _vec3(left.get("origin"), f"Source attachment {name}.origin")
+        right_origin = _vec3(right.get("origin"), f"Derivative attachment {name}.origin")
+        left_vectors, right_vectors = left.get("vectors"), right.get("vectors")
+        if not isinstance(left_vectors, list) or not isinstance(right_vectors, list) or len(left_vectors) != 3 or len(right_vectors) != 3:
+            raise GeometryComparisonError(f"Attachment {name!r} must contain three orientation vectors")
+        left_vectors = [_vec3(v, f"Source attachment {name}.vectors") for v in left_vectors]
+        right_vectors = [_vec3(v, f"Derivative attachment {name}.vectors") for v in right_vectors]
+        attachment_results[name] = {
+            "bone_matches": left.get("bone_name", left.get("bone_index")) == right.get("bone_name", right.get("bone_index")),
+            "origin_passed": all(abs(left_origin[i] - right_origin[i]) <= absolute_tolerance for i in range(3)),
+            "orientation_passed": all(abs(left_vectors[r][c] - right_vectors[r][c]) <= absolute_tolerance for r in range(3) for c in range(3)),
+        }
+
+    source_sequences = _named_records(source_doc, "sequences", "Source")
+    derivative_sequences = _named_records(derivative_doc, "sequences", "Derivative")
+    missing_sequences = sorted(set(source_sequences) - set(derivative_sequences))
+    added_sequences = sorted(set(derivative_sequences) - set(source_sequences))
+    sequence_results = {}
+    for name in sorted(set(source_sequences) & set(derivative_sequences)):
+        left, right = source_sequences[name], derivative_sequences[name]
+        sequence_results[name] = {
+            "frame_count_matches": left.get("frame_count") == right.get("frame_count"),
+            "fps_matches": _close(float(left.get("fps", 0)), float(right.get("fps", 0)), absolute_tolerance, relative_tolerance),
+            "bounds_passed": all(abs(float(left.get("bounds_min", [0, 0, 0])[i]) - float(right.get("bounds_min", [0, 0, 0])[i])) <= absolute_tolerance and abs(float(left.get("bounds_max", [0, 0, 0])[i]) - float(right.get("bounds_max", [0, 0, 0])[i])) <= absolute_tolerance for i in range(3)),
+        }
+
     checks = [
         {"name": "coordinate units and space", "passed": coordinate_policy_matches,
          "source": source_policy, "derivative": derivative_policy},
@@ -224,6 +274,16 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
          "missing": missing_hitboxes, "added": added_hitboxes},
         {"name": "hitbox bounds",
          "passed": all(item["passed"] for item in hitbox_results.values())},
+        {"name": "attachment identities, bones and transforms",
+         "passed": not missing_attachments and not added_attachments and all(
+             item["bone_matches"] and item["origin_passed"] and item["orientation_passed"]
+             for item in attachment_results.values()),
+         "missing": missing_attachments, "added": added_attachments},
+        {"name": "animation sequence identities and timing",
+         "passed": not missing_sequences and not added_sequences and all(
+             item["frame_count_matches"] and item["fps_matches"] and item["bounds_passed"]
+             for item in sequence_results.values()),
+         "missing": missing_sequences, "added": added_sequences},
     ]
     if landmarks_path is not None:
         checks.append({"name": "explicit identity landmarks",
@@ -236,6 +296,8 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
         "checks": checks,
         "models": model_results,
         "hitboxes": hitbox_results,
+        "attachments": attachment_results,
+        "sequences": sequence_results,
         "landmarks": landmark_results,
         "diagnostics": {
             "source_counts": source_doc.get("counts", {}),
@@ -245,7 +307,7 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
         "coordinate_policy": {"source": source_policy, "derivative": derivative_policy,
                               "automatic_alignment": False, "automatic_rescaling": False,
                               "policies_match": coordinate_policy_matches},
-        "note": "This numerical gate checks model-space bounds, named bone hierarchy, hitbox bounds and explicitly supplied landmark pairs. It does not replace silhouette review, UV/texture landmark review, animation review or in-game testing.",
+        "note": "This numerical gate checks model-space bounds, named bone hierarchy, hitbox bounds and explicitly supplied landmark pairs. It also compares named attachment transforms and sequence timing/bounds, but does not decode or compare compressed per-frame animation motion. It does not replace silhouette review, UV/texture landmark review or in-game testing.",
     }
 
 
