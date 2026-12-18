@@ -24,4 +24,6 @@ python -m tools.art_pipeline.validate_manifest docs/art-pipeline/SandRoadTgt.mat
   --schema docs/art-pipeline/material-sidecar.schema.json
 ```
 
-When the derivative map files have been created, add `--verify-material-maps` to validate each declared map path and SHA-256 against the local file. This check also rejects paths that escape the manifest directory. The template intentionally omits that flag because its base-color file is not built yet.\n\nThe schema is a draft integration contract. It must be reviewed against the first real renderer/material loader before being treated as a stable runtime ABI.
+When the derivative map files have been created, add `--verify-material-maps` to validate each declared map path and SHA-256 against the local file. This check also rejects paths that escape the manifest directory. The template intentionally omits that flag because its base-color file is not built yet.
+
+The schema is a draft integration contract. It must be reviewed against the first real renderer/material loader before being treated as a stable runtime ABI.
