@@ -74,7 +74,7 @@ jobs:
           This is a technical probe package, not a finished game.
           It does not contain proprietary Counter-Strike resources from Valve.
           Runtime loading and gameplay compatibility have not yet been proven.
-          "@ | Set-Content -Encoding utf8 (Join-Path $root "COMPATIBILITY-README.txt")
+          "@ | Set-Content -Encoding utf8 (Join-Path (Join-Path $env:GITHUB_WORKSPACE "package/runtime") "COMPATIBILITY-README.txt")
 
       - name: Upload assembled Win32 compatibility package
         uses: actions/upload-artifact@v4
