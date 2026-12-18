@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MagnumOLD/cs-memories/blob/main/docs/art-pipeline/material-sidecar.schema.json",
+  "title": "Counter-Strike: Memories material sidecar",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "material_id",
+    "shader_model",
+    "source_reference",
+    "maps",
+    "fallback",
+    "validation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "material_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._/-]*$"
+    },
+    "shader_model": {
+      "enum": [
+        "legacy",
+        "pbr_metallic_roughness"
+      ]
+    },
+    "source_reference": {
+      "type": "object",
+      "required": [
+        "wad_name",
+        "wad_sha256",
+        "texture_name",
+        "texture_png_sha256",
+        "texture_pixel_sha256",
+        "dimensions",
+        "uv_origin"
+      ],
+      "properties": {
+        "wad_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wad_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "texture_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "texture_png_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "texture_pixel_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "dimensions": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "uv_origin": {
+          "const": "top_left"
+        },
+        "landmark_manifests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "maps": {
+      "type": "object",
+      "required": [
+        "base_color"
+      ],
+      "properties": {
+        "base_color": {
+          "$ref": "#/$defs/baseColor"
+        },
+        "normal": {
+          "$ref": "#/$defs/normal"
+        },
+        "roughness": {
+          "$ref": "#/$defs/linearChannel"
+        },
+        "metalness": {
+          "$ref": "#/$defs/linearChannel"
+        },
+        "height": {
+          "$ref": "#/$defs/height"
+        },
+        "ambient_occlusion": {
+          "$ref": "#/$defs/linearChannel"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fallback": {
+      "type": "object",
+      "required": [
+        "legacy_texture",
+        "missing_channel_policy"
+      ],
+      "properties": {
+        "legacy_texture": {
+          "type": "boolean"
+        },
+        "missing_channel_policy": {
+          "enum": [
+            "legacy",
+            "neutral_value",
+            "reject_material"
+          ]
+        },
+        "neutral_roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "neutral_metalness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "neutral_height": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "texture_sampling": {
+      "type": "object",
+      "properties": {
+        "address_mode": {
+          "enum": [
+            "repeat",
+            "clamp"
+          ]
+        },
+        "anisotropy": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "mipmaps": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "status",
+        "checks"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_started",
+            "in_progress",
+            "passed",
+            "rejected"
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "result"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "result": {
+                "enum": [
+                  "pending",
+                  "passed",
+                  "failed",
+                  "not_applicable"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewer_note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "mapFile": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "format"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "format": {
+          "enum": [
+            "png",
+            "ktx2"
+          ]
+        },
+        "channel": {
+          "enum": [
+            "R",
+            "G",
+            "B",
+            "A",
+            "Luminance"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "baseColor": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/mapFile"
+        },
+        {
+          "type": "object",
+          "required": [
+            "color_space"
+          ],
+          "properties": {
+            "color_space": {
+              "const": "sRGB"
+            }
+          }
+        }
+      ]
+    },
+    "normal": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/mapFile"
+        },
+        {
+          "type": "object",
+          "required": [
+            "color_space",
+            "space",
+            "y_axis"
+          ],
+          "properties": {
+            "color_space": {
+              "const": "linear"
+            },
+            "space": {
+              "const": "tangent"
+            },
+            "y_axis": {
+              "enum": [
+                "OpenGL",
+                "DirectX"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "linearChannel": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/mapFile"
+        },
+        {
+          "type": "object",
+          "required": [
+            "color_space",
+            "channel"
+          ],
+          "properties": {
+            "color_space": {
+              "const": "linear"
+            }
+          }
+        }
+      ]
+    },
+    "height": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/mapFile"
+        },
+        {
+          "type": "object",
+          "required": [
+            "color_space",
+            "channel",
+            "scale"
+          ],
+          "properties": {
+            "color_space": {
+              "const": "linear"
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
