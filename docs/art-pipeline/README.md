@@ -38,7 +38,18 @@ Extract embedded miptex textures from a local WAD3 archive:
 python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-textures --json work/reports/wad3-extraction.json
 ```
 
-\nCompare a candidate Dust2 BSP against the approved gameplay baseline (source SHA, CT/T spawns, bombsite and buy-zone brush bounds, and world extents):\n```sh\npython -m tools.art_pipeline.audit_bsp_gameplay \\\n  work/reports/de_dust2-original.json work/reports/de_dust2-candidate.json \\\n  --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \\\n  --json work/reviews/de_dust2-gameplay-audit.json\n```\n\nThe gameplay audit intentionally treats face, vertex, and texture-slot counts as diagnostics so render-detail work can add geometry or material variants. Spawn positions, duplicate spawn points, bomb target and buy-zone brush bounds, and world extents are protected gates. It is not a substitute for collision, navigation, line-of-sight, or in-game testing.\n\nInspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
+
+Compare a candidate Dust2 BSP against the approved gameplay baseline (source SHA, CT/T spawns, bombsite and buy-zone brush bounds, and world extents):
+```sh
+python -m tools.art_pipeline.audit_bsp_gameplay \\
+  work/reports/de_dust2-original.json work/reports/de_dust2-candidate.json \\
+  --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \\
+  --json work/reviews/de_dust2-gameplay-audit.json
+```
+
+The gameplay audit intentionally treats face, vertex, and texture-slot counts as diagnostics so render-detail work can add geometry or material variants. Spawn positions, duplicate spawn points, bomb target and buy-zone brush bounds, and world extents are protected gates. It is not a substitute for collision, navigation, line-of-sight, or in-game testing.
+
+Inspect a local GoldSrc BSP v30 map, including face-to-texture UV correspondence:
 ```sh
 python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
 ```
@@ -60,7 +71,23 @@ python -m tools.art_pipeline.compare_geometry work/reports/source-geometry.json 
 
 The geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, named attachment transforms, animation sequence identity/timing/bounds, decoded per-frame position/rotation tracks (maximum absolute and RMS error), and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.
 
-\n\nGenerate a labeled contact sheet for visual landmark review (transparency is shown against a checkerboard):\n```sh\npython -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \\\n  --root work/extracted --columns 4 --out work/reviews/cs-dust-contact-sheet.png\n```\n\nCatalog extracted WAD textures, retain source and pixel hashes, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):\n```sh\npython -m tools.art_pipeline.texture_catalog --root work/extracted \\\n  --report work/reports/cs_dust.json --report work/reports/halflife.json \\\n  --report work/reports/decals.json --max-hamming 4 \\\n  --out work/reviews/dust2-texture-catalog.json\n```\n\nCompare an original texture with a newly authored derivative:
+
+
+Generate a labeled contact sheet for visual landmark review (transparency is shown against a checkerboard):
+```sh
+python -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \\
+  --root work/extracted --columns 4 --out work/reviews/cs-dust-contact-sheet.png
+```
+
+Catalog extracted WAD textures, retain source and pixel hashes, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):
+```sh
+python -m tools.art_pipeline.texture_catalog --root work/extracted \\
+  --report work/reports/cs_dust.json --report work/reports/halflife.json \\
+  --report work/reports/decals.json --max-hamming 4 \\
+  --out work/reviews/dust2-texture-catalog.json
+```
+
+Compare an original texture with a newly authored derivative:
 ```sh
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE --landmarks work/manifests/TEXTURE-landmarks.json
 ```
