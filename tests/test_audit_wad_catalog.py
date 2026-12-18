@@ -82,6 +82,11 @@ class AuditWadCatalogTests(unittest.TestCase):
         self.assertEqual(report["external_face_reference_count"], 51)
         self.assertEqual(report["matched_external_face_reference_count"], 42)
         self.assertEqual(report["unresolved_external_face_references"], 9)
+        usage = {item["name"]: item for item in report["external_texture_usage"]}
+        self.assertEqual(usage["USED"]["status"], "matched")
+        self.assertEqual(usage["USED"]["source_wads"], ["halflife.wad"])
+        self.assertEqual(usage["USED"]["face_reference_count"], 42)
+        self.assertEqual(usage["MISSING"]["status"], "missing")
 
     def test_empty_external_catalog_is_complete(self):
         report = audit_catalog({"textures": []}, self.wads)
