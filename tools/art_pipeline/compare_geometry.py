@@ -36,6 +36,18 @@ def _close(a: float, b: float, absolute: float, relative: float) -> bool:
     return abs(a - b) <= absolute + relative * max(abs(a), abs(b))
 
 
+def _coordinate_policy(document: dict, label: str) -> dict:
+    policy = document.get("coordinate_policy")
+    if not isinstance(policy, dict):
+        raise GeometryComparisonError(f"{label} geometry has no coordinate_policy metadata")
+    units, space = policy.get("units"), policy.get("space")
+    if not isinstance(units, str) or not units or not isinstance(space, str) or not space:
+        raise GeometryComparisonError(f"{label} coordinate_policy must declare units and space")
+    if policy.get("rescale_applied") is True:
+        raise GeometryComparisonError(f"{label} geometry report declares that rescaling was applied")
+    return {"units": units, "space": space}
+
+
 def _models(document: dict, label: str) -> dict[str, dict]:
     bodyparts = document.get("bodyparts")
     if not isinstance(bodyparts, list):
@@ -167,6 +179,9 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
     if absolute_tolerance < 0 or relative_tolerance < 0:
         raise GeometryComparisonError("Tolerances must be non-negative")
     source_doc, derivative_doc = _load(source_path), _load(derivative_path)
+    source_policy = _coordinate_policy(source_doc, "Source")
+    derivative_policy = _coordinate_policy(derivative_doc, "Derivative")
+    coordinate_policy_matches = source_policy == derivative_policy
     source_models = _models(source_doc, "Source")
     derivative_models = _models(derivative_doc, "Derivative")
     source_keys, derivative_keys = set(source_models), set(derivative_models)
@@ -196,6 +211,8 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
     landmark_results = _landmark_results(landmarks_path, absolute_tolerance)
 
     checks = [
+        {"name": "coordinate units and space", "passed": coordinate_policy_matches,
+         "source": source_policy, "derivative": derivative_policy},
         {"name": "model set", "passed": not missing_models and not added_models,
          "missing": missing_models, "added": added_models},
         {"name": "model bounds, scale, proportions and placement",
@@ -225,7 +242,9 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
             "derivative_counts": derivative_doc.get("counts", {}),
             "polygon_count_is_diagnostic_only": True,
         },
-        "coordinate_policy": "No alignment, normalization, rescaling, axis conversion or automatic registration is applied. Both reports must use the same coordinate system and units.",
+        "coordinate_policy": {"source": source_policy, "derivative": derivative_policy,
+                              "automatic_alignment": False, "automatic_rescaling": False,
+                              "policies_match": coordinate_policy_matches},
         "note": "This numerical gate checks model-space bounds, named bone hierarchy, hitbox bounds and explicitly supplied landmark pairs. It does not replace silhouette review, UV/texture landmark review, animation review or in-game testing.",
     }
 
