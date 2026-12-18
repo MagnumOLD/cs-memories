@@ -110,7 +110,7 @@
 - проверки соответствия исходной модели и производной;
 - список моделей для первого цикла модернизации.
 
-Ограничение: текущий MDL geometry inspector уже декодирует bodyparts, meshes, triangle streams, UV, bone hierarchy и hitbox bounds, но sequence/animation records, attachments и external T.mdl pairing ещё не декодируются.
+Ограничение: текущий MDL geometry inspector уже декодирует bodyparts, meshes, triangle streams, UV, bone hierarchy и hitbox bounds, sequence descriptors и attachment transforms теперь декодируются; сжатые per-frame animation streams, sequence-group payloads и external T.mdl pairing ещё не декодируются.
 
 ### 6. Рендерер и графическая архитектура
 
@@ -169,6 +169,12 @@
 - зелёные матричные тесты;
 - package manifests и compatibility reports;
 - измеримые performance baselines.
+
+## Расширенный пакет реализации (10 направлений)
+
+Одновременно развиваются десять потоков: BSP/пространственная геометрия; текстуры и материалы; landmarks и визуальная идентичность; игровая геометрия и entity invariants; MDL mesh/skeleton; декодирование анимаций; renderer backend; runtime loading и GameDLL; performance instrumentation; CI/package/release. Это не десять последовательных задач: независимые инструменты, тесты и исследовательские прототипы реализуются одновременно, а результаты сходятся в общие manifests и integration gates.
+
+Текущая фактическая база: BSP inspector выдаёт face-to-texture UV mapping и entity inventory; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors и attachments; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments и sequence metadata. BSP face area/world bounds добавляются в текущем пакете. Это структурные анализаторы, не замена runtime и визуальным проверкам.
 
 ## Очерёдность ближайших пакетов
 
