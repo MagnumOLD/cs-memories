@@ -87,3 +87,8 @@ python -m tools.art_pipeline.audit_wad_catalog work/reports/de_dust2-bsp.json \
 ```
 
 The reconciliation is case-insensitive and reports matched, missing, and unused texture names, duplicate names across WADs, dimension conflicts, and unnamed external BSP slots. It does not infer pixel identity or asset rights from a name match. The tool exits non-zero when required BSP textures remain unresolved or dimensions conflict.
+
+
+## Cross-platform validation status (2026-12-19)
+
+The asset-pipeline test matrix completed successfully in [workflow run 50403672341](https://github.com/MagnumOLD/cs-memories/actions/runs/50403672341): Windows and Ubuntu, Python 3.11 and 3.13. All four jobs passed module compilation and the complete unittest suite, including the BSP↔WAD catalog audit tests. This validates the tooling test suite on those runners; it does not replace running the audit against the approved Dust2 BSP report and the acquired WAD extraction reports.
