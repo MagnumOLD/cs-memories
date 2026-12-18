@@ -1,0 +1,58 @@
+import unittest
+
+from tools.art_pipeline.audit_wad_catalog import audit_catalog
+
+
+class AuditWadCatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.bsp = {
+            "source": "de_dust2.bsp",
+            "bsp_version": 30,
+            "unresolved_external_face_references": 12,
+            "textures": [
+                {"index": 0, "name": "SandWall", "external": True, "width": 128, "height": 128},
+                {"index": 1, "name": "CRATE", "storage": "external_wad", "width": 64, "height": 64},
+                {"index": 2, "name": None, "external": True},
+                {"index": 3, "name": "embedded", "embedded": True},
+            ],
+        }
+        self.wads = [
+            {"source": "cs_dust.wad", "source_bytes": 100, "exported_count": 2, "skipped": [],
+             "exported": [
+                 {"name": "sandwall", "width": 128, "height": 128},
+                 {"name": "crate", "width": 64, "height": 64},
+                 {"name": "Unused", "width": 32, "height": 32},
+             ]},
+        ]
+
+    def test_complete_case_insensitive_match(self):
+        report = audit_catalog(self.bsp, self.wads)
+        self.assertEqual(report["status"], "incomplete")  # unnamed external slot remains unresolved
+        self.assertEqual(report["matched_texture_count"], 2)
+        self.assertEqual(report["missing_texture_names"], [])
+        self.assertEqual(report["unused_wad_texture_names"], ["unused"])
+        self.assertEqual(report["unresolved_external_face_references"], 12)
+
+    def test_missing_texture_is_reported(self):
+        self.wads[0]["exported"] = self.wads[0]["exported"][:1]
+        report = audit_catalog(self.bsp, self.wads)
+        self.assertEqual(report["missing_texture_names"], ["crate"])
+
+    def test_dimension_conflict_is_reported(self):
+        self.wads[0]["exported"][0]["width"] = 256
+        report = audit_catalog(self.bsp, self.wads)
+        self.assertIn("sandwall", report["dimension_conflicts"])
+
+    def test_duplicate_wad_names_are_reported(self):
+        self.wads.append({"source": "other.wad", "exported": [{"name": "SANDWALL", "width": 128, "height": 128}]})
+        report = audit_catalog(self.bsp, self.wads)
+        self.assertEqual(report["duplicate_wad_texture_names"]["sandwall"], ["cs_dust.wad", "other.wad"])
+
+    def test_empty_external_catalog_is_complete(self):
+        report = audit_catalog({"textures": []}, self.wads)
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["external_texture_slot_count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
