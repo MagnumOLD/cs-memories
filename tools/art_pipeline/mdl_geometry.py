@@ -9,7 +9,7 @@ STUDIO_MODEL = struct.Struct("<64sif10i")
 STUDIO_MESH = struct.Struct("<5i")
 STUDIO_BONE = struct.Struct("<32sii6i6f6f")
 STUDIO_HITBOX = struct.Struct("<ii6f")
-STUDIO_SEQUENCE = struct.Struct("<32sf10i3f2i6f3i2f2f6i")
+STUDIO_SEQUENCE = struct.Struct("<32sf10i3f2i6f4i2f2f6i")
 STUDIO_ATTACHMENT = struct.Struct("<32sii3f9f")
 MAX_RECORDS = 100_000
 MAX_TRIANGLES = 2_000_000
@@ -126,10 +126,10 @@ def inspect_mdl_geometry(path: Path) -> dict:
                 "auto_move_position_offset": v[15], "auto_move_angle_offset": v[16],
                 "bounds_min": list(v[17:20]), "bounds_max": list(v[20:23]),
                 "blend_count": v[23], "animation_offset": v[24],
-                "blend_types": list(v[25:27]), "blend_start": list(v[26:28]),
-                "blend_end": list(v[28:30]), "blend_parent": v[30],
-                "sequence_group": v[31], "entry_node": v[32],
-                "exit_node": v[33], "node_flags": v[34], "next_sequence": v[35]
+                "blend_types": list(v[25:27]), "blend_start": list(v[27:29]),
+                "blend_end": list(v[29:31]), "blend_parent": v[31],
+                "sequence_group": v[32], "entry_node": v[33],
+                "exit_node": v[34], "node_flags": v[35], "next_sequence": v[36]
             })
             if v[5] < 0 or v[7] < 0 or v[8] < 0 or v[23] < 0:
                 raise MdlGeometryError(f"Sequence {_name(v[0])!r} has a negative count")
