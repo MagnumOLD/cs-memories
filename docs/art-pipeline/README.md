@@ -100,6 +100,15 @@ Compare an original texture with a newly authored derivative:
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE --landmarks work/manifests/TEXTURE-landmarks.json
 ```
 
+Map source UV landmarks to the actual BSP faces that sample those regions (including repeated UV tiles):
+```sh
+python -m tools.art_pipeline.match_uv_landmarks work/reports/de_dust2-bsp.json \
+  --manifest docs/art-pipeline/landmarks/de_dust2/SandRoadTgtB.json \
+  --out work/reports/de_dust2-landmark-surface-matches.json
+```
+
+The matcher reports BSP face indices, repeat-tile offsets, UV overlap/landmark coverage, face centroids and world bounds. It distinguishes a texture absent from the BSP from a texture whose referenced faces do not sample the marked UV region. This is a geometric UV mapping check, not a rendered visibility test.
+
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
 ```sh
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
