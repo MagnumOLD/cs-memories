@@ -66,7 +66,7 @@ def render_contact_sheet(report_path: Path, extraction_root: Path, output: Path,
                 raise ValueError(f"Source dimensions disagree with landmark manifest for {entry['name']}")
             if texture_landmarks.get("source_texture_sha256") != hashlib.sha256(source_bytes).hexdigest():
                 raise ValueError(f"Source texture SHA-256 disagrees with landmark manifest for {entry['name']}")
-        texture.thumbnail((cell_width - 20, cell_height - 54), Image.Resampling.LANCZOS)
+        texture.thumbnail((cell_width - 20, cell_height - 70), Image.Resampling.LANCZOS)
         x0 = (index % columns) * cell_width
         y0 = (index // columns) * cell_height
         preview_x = x0 + (cell_width - texture.width) // 2
@@ -101,11 +101,11 @@ def render_contact_sheet(report_path: Path, extraction_root: Path, output: Path,
         sheet.paste(checker.convert("RGB"), (preview_x, preview_y))
         name = str(entry.get("name", "<unnamed>"))
         dimensions = f"{entry.get('width', original_size[0])}x{entry.get('height', original_size[1])}"
-        draw.text((x0 + 6, y0 + cell_height - 40), name[:32], fill=(245, 245, 245), font=font)
-        draw.text((x0 + 6, y0 + cell_height - 23), f"{dimensions}  WAD #{entry.get('index', index)}",
+        draw.text((x0 + 6, y0 + cell_height - 54), name[:32], fill=(245, 245, 245), font=font)
+        draw.text((x0 + 6, y0 + cell_height - 37), f"{dimensions}  WAD #{entry.get('index', index)}",
                   fill=(185, 185, 185), font=font)
         if landmark_ids:
-            draw.text((x0 + 6, y0 + cell_height - 9), f"LM: {', '.join(landmark_ids)[:30]}",
+            draw.text((x0 + 6, y0 + cell_height - 20), f"LM: {', '.join(landmark_ids)[:30]}",
                       fill=(255, 190, 130), font=font)
     unused_manifests = set(landmark_by_texture) - used_landmark_textures
     if unused_manifests:
