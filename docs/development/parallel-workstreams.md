@@ -20,7 +20,7 @@
 **Задача:** построить каталог оригинальных текстур Dust2 и основу для неразрушающей модернизации.
 
 Работы:
-- сверить все BSP texture slots с WAD-каталогами;
+- сверить все BSP texture slots с WAD-каталогами;\n- зафиксировать approved baseline SHA-256 и сравнивать CT/T spawn positions, bombsite/buyzone brush bounds и world extents с candidate BSP;
 - определить фактические текстуры, которые использует карта, и частоту использования;\n- построить read-only catalog с source/pixel SHA-256, alpha coverage, entropy, edge density и perceptual near-duplicate candidates;\n- визуально проверить близкие варианты и не объединять текстуры по perceptual hash;
 - группировать текстуры по назначению и визуальным семействам;
 - сохранять palette, masked alpha, исходные пропорции и UV-смысл;
@@ -28,12 +28,12 @@
 - подготовить процедуры сравнения исходника и производного материала.
 
 Результаты:
-- полный BSP↔WAD reconciliation report;
+- полный BSP↔WAD reconciliation report;\n- approved baseline gameplay invariant manifest и automated BSP gameplay audit;
 - каталог текстур с dimensions, hashes, image metrics и источниками;\n- отчёт по 28 cs_dust texture entries и визуально отмеченным graffiti/door/window/crate variants;
 - набор манифестов для первых выбранных материалов;
 - визуальные сравнения без потери исходных landmarks.
 
-Зависимости: WAD acquisition и source-side texture catalog выполнены; для полной сверки usage/frequency и подтверждения, какие варианты реально задействованы, требуется BSP утверждённого Dust2 baseline.
+Зависимости: WAD acquisition и source-side texture catalog выполнены; approved baseline SHA-256 и counts зафиксированы в manifest. Для фактического face usage audit и сравнения candidate map нужен локальный отчёт, собранный из утверждённого BSP.
 
 ### 2. Геометрия карты и адаптивная детализация
 
@@ -174,7 +174,7 @@
 
 Одновременно развиваются десять потоков: BSP/пространственная геометрия; текстуры и материалы; landmarks и визуальная идентичность; игровая геометрия и entity invariants; MDL mesh/skeleton; декодирование анимаций; renderer backend; runtime loading и GameDLL; performance instrumentation; CI/package/release. Это не десять последовательных задач: независимые инструменты, тесты и исследовательские прототипы реализуются одновременно, а результаты сходятся в общие manifests и integration gates.
 
-Текущая фактическая база: BSP inspector выдаёт face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; source-side texture catalog теперь строит image metrics и similarity review candidates; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
+Текущая фактическая база: BSP inspector выдаёт source SHA-256, face-to-texture UV mapping и entity inventory, face area/world bounds и brush-model bounds; отдельный gameplay auditor сравнивает spawn points, bombsite/buyzone brush volumes и world extents с утверждённым baseline; source-side texture catalog теперь строит image metrics и similarity review candidates; MDL inspector декодирует mesh/UV, skeleton, hitboxes, sequence descriptors, attachments и compressed sequence-group-0 per-frame animation tracks; geometry comparator проверяет габариты, кости, hitboxes, landmarks, attachments, sequence metadata и decoded per-frame position/rotation tracks (max/RMS error). Это структурные анализаторы, не замена runtime и визуальным проверкам.
 
 ## Очерёдность ближайших пакетов
 
