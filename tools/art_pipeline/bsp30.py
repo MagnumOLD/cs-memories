@@ -111,7 +111,7 @@ def inspect_bsp(path: Path) -> dict:
             raise Bsp30Error(f"Vertex {index} contains non-finite coordinates")
     edges = _records(lumps[LUMP_EDGES], EDGE, "Edge")
     surfedges = [x[0] for x in _records(lumps[LUMP_SURFEDGES], I32, "Surfedge")]
-    usage, unresolved, mappings = Counter(), 0, []
+    usage, external_face_references, mappings = Counter(), 0, []
     entities = _parse_entities(lumps[LUMP_ENTITIES])
     models = _records(lumps[LUMP_MODELS], DMODEL, "Model")
     model_records = []
@@ -168,7 +168,7 @@ def inspect_bsp(path: Path) -> dict:
             raise Bsp30Error(f"Texinfo references missing miptex {miptex_index}")
         texture = texture_entries[miptex_index]
         if not texture["embedded"]:
-            unresolved += 1
+            external_face_references += 1
         if texture["name"] is not None:
             usage[texture["name"]] += 1
 
@@ -232,7 +232,7 @@ def inspect_bsp(path: Path) -> dict:
         "bsp_version": 30, "texture_count": count,
         "embedded_texture_count": sum(x["embedded"] for x in texture_entries),
         "external_texture_slots": sum(not x["embedded"] for x in texture_entries),
-        "unresolved_external_face_references": unresolved,
+        "external_face_reference_count": external_face_references,
         "embedded_face_references": sum(
             1 for mapping in mappings
             if texture_entries[mapping["miptex_index"]]["embedded"]
@@ -254,7 +254,7 @@ def inspect_bsp(path: Path) -> dict:
         "entity_summary": {"total": len(entities), "class_counts": dict(sorted(entity_counts.items())),
                            "player_spawns": player_spawns, "bomb_targets": bomb_targets,
                            "buy_zones": buy_zones, "brush_model_count": len(model_records)},
-        "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized to the embedded texture dimensions; external texture slots remain unresolved.",
+        "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized by BSP-declared texture dimensions; external texture pixels are reconciled separately against WAD catalogs.",
         "note": "Read-only structural inspection. No BSP data was changed."
     }
 
