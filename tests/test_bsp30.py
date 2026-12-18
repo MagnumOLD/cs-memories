@@ -2,9 +2,9 @@ import struct, tempfile, unittest
 from pathlib import Path
 from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINFO, FACE
 
-def make_bsp(path):
+def make_bsp(path, entity_blob=None):
     lumps = [b""] * LUMP_COUNT
-    lumps[0] = b'{\n"classname" "worldspawn"\n"wad" "halflife.wad;cstrike.wad"\n}\0'
+    lumps[0] = entity_blob or b'{\n"classname" "worldspawn"\n"wad" "halflife.wad;cstrike.wad"\n}\0'
     embedded_offset = 12
     width = height = 64
     mip_sizes = [64 * 64, 32 * 32, 16 * 16, 8 * 8]
@@ -62,6 +62,21 @@ class BspTests(unittest.TestCase):
             self.assertEqual(mapping["vertices"][0]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["vertices"][1]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["texture_mins_16"], [0, 0])
+
+    def test_summarizes_player_spawns_and_bomb_targets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.bsp"
+            entities = (b'{ "classname" "worldspawn" "wad" "halflife.wad" }'
+                        b'{ "classname" "info_player_start" "origin" "100 200 300" }'
+                        b'{ "classname" "info_player_deathmatch" "origin" "-100 0 16" }'
+                        b'{ "classname" "func_bomb_target" "origin" "500 600 0" }\\0')
+            make_bsp(path, entities)
+            result = inspect_bsp(path)
+            summary = result["entity_summary"]
+            self.assertEqual(summary["total"], 4)
+            self.assertEqual(summary["class_counts"]["info_player_start"], 1)
+            self.assertEqual(len(summary["player_spawns"]), 2)
+            self.assertEqual(summary["bomb_targets"][0]["origin"], [500.0, 600.0, 0.0])
 
     def test_rejects_non_finite_world_vertex(self):
         with tempfile.TemporaryDirectory() as temp:
