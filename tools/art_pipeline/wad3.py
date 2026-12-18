@@ -73,7 +73,7 @@ def extract_wad3(path: Path, output: Path) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     exported, skipped = [], []
     for entry in entries:
-        if entry["type"] not in (0x43, 0x44) or entry["compression"] != 0:
+        if entry["type"] != 0x43 or entry["compression"] != 0:
             skipped.append({"name": entry["name"], "reason": "not an uncompressed miptex lump"})
             continue
         try:
