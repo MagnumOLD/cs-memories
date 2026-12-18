@@ -38,10 +38,10 @@ def _read_lumps(data: bytes):
     return lumps
 
 def _parse_entities(blob: bytes) -> list[dict[str, str]]:
-    text = blob.split(b"\\0", 1)[0].decode("latin-1", errors="replace")
+    text = blob.split(b"\0", 1)[0].decode("latin-1", errors="replace")
     entities = []
-    for block in re.findall(r"\\{([^}]*)\\}", text, flags=re.S):
-        pairs = re.findall(r'"([^"]*)"\\s*"([^"]*)"', block)
+    for block in re.findall(r"\{([^}]*)\}", text, flags=re.S):
+        pairs = re.findall(r'"([^"]*)"\s*"([^"]*)"', block)
         if pairs:
             entities.append(dict(pairs))
     return entities
