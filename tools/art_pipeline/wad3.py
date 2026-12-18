@@ -14,7 +14,8 @@ class Wad3Error(ValueError):
 def _safe_name(raw: bytes) -> str:
     name = raw.split(b"\0", 1)[0].decode("ascii", errors="replace").strip()
     if name.startswith("{"):
-        return "{" + re.sub(r"[^A-Za-z0-9_.-]+", "_", name[1:]) or "{unnamed"
+        suffix = re.sub(r"[^A-Za-z0-9_.-]+", "_", name[1:])
+        return "{" + (suffix or "unnamed")
     name = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
     return name or "unnamed"
 
