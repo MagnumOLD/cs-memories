@@ -12,7 +12,7 @@ class AuditWadCatalogTests(unittest.TestCase):
             "textures": [
                 {"index": 0, "name": "SandWall", "external": True, "width": 128, "height": 128},
                 {"index": 1, "name": "CRATE", "storage": "external_wad", "width": 64, "height": 64},
-                {"index": 2, "name": None, "external": True},
+                {"index": 2, "name": None, "embedded": False},
                 {"index": 3, "name": "embedded", "embedded": True},
             ],
         }
