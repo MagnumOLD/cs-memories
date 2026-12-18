@@ -48,6 +48,23 @@ class AuditWadCatalogTests(unittest.TestCase):
         report = audit_catalog(self.bsp, self.wads)
         self.assertEqual(report["duplicate_wad_texture_names"]["sandwall"], ["cs_dust.wad", "other.wad"])
 
+    def test_preserves_goldsrc_animated_texture_name_markers(self):
+        bsp = {
+            "bsp_version": 30,
+            "textures": [
+                {"index": 0, "name": "+0~fifties_lgt2", "external": True, "width": 16, "height": 16},
+                {"index": 1, "name": "+a~fifties_lgt2", "external": True, "width": 16, "height": 16}
+            ]
+        }
+        wads = [{"source": "halflife.wad", "exported": [
+            {"name": "+0~fifties_lgt2", "width": 16, "height": 16},
+            {"name": "+a~fifties_lgt2", "width": 16, "height": 16}
+        ]}]
+        report = audit_catalog(bsp, wads)
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["matched_texture_count"], 2)
+        self.assertEqual(report["missing_texture_names"], [])
+
     def test_empty_external_catalog_is_complete(self):
         report = audit_catalog({"textures": []}, self.wads)
         self.assertEqual(report["status"], "complete")
