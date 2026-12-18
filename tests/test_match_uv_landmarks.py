@@ -50,6 +50,15 @@ class UvLandmarkSurfaceMatchTests(unittest.TestCase):
         self.assertAlmostEqual(match["landmark_coverage"], 1.0)
         self.assertAlmostEqual(match["overlap_fraction"], 1.0 / 9.0)
 
+    def test_matches_negative_repeat_tile_offsets(self):
+        bsp = {"face_texture_mappings": [face(19, coords=[
+            (-80, -80), (-20, -80), (-20, -20), (-80, -20)
+        ])]}
+        result = match_uv_landmarks(bsp, [manifest(bbox=[0.2, 0.2, 0.8, 0.8])])
+        match = result["landmarks"][0]["matches"][0]
+        self.assertEqual(match["tile_offset"], [-1, -1])
+        self.assertAlmostEqual(match["landmark_coverage"], 1.0)
+
     def test_reports_texture_not_referenced_by_bsp(self):
         result = match_uv_landmarks({"face_texture_mappings": []}, [manifest("NOT_USED")])
         self.assertEqual(result["landmarks"][0]["status"], "texture_not_referenced")
