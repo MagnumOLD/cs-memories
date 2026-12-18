@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "texture_name": "SandRoadTgtA",
+  "coordinate_space": "normalized image UV; origin at top-left; bounds are [u_min,v_min,u_max,v_max]",
+  "detection_note": "Manually reviewed source texture; red paint candidate bounds were measured from HSV red-pixel connected components. Bounds are review targets, not semantic recognition.",
+  "landmarks": [
+    {
+      "id": "main-red-graffiti",
+      "source_uv_bbox": [
+        0.25,
+        0.31640625,
+        0.6328125,
+        0.765625
+      ],
+      "derivative_uv_bbox": [
+        0.25,
+        0.31640625,
+        0.6328125,
+        0.765625
+      ],
+      "max_center_shift": 0.01,
+      "min_iou": 0.85
+    },
+    {
+      "id": "upper-variant-mark",
+      "source_uv_bbox": [
+        0.375,
+        0.22265625,
+        0.53125,
+        0.3671875
+      ],
+      "derivative_uv_bbox": [
+        0.375,
+        0.22265625,
+        0.53125,
+        0.3671875
+      ],
+      "max_center_shift": 0.01,
+      "min_iou": 0.85
+    }
+  ]
+}
