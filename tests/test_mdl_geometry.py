@@ -1,0 +1,54 @@
+import struct, tempfile, unittest
+from pathlib import Path
+from tools.art_pipeline.mdl_geometry import inspect_mdl_geometry, MdlGeometryError, HEADER_SIZE
+
+class MdlGeometryTests(unittest.TestCase):
+    def make_mdl(self, path):
+        data = bytearray(HEADER_SIZE)
+        struct.pack_into("<4si", data, 0, b"IDST", 10)
+        data[8:72] = b"v_fixture.mdl".ljust(64, bytes([0]))
+        # Header counts/offsets.
+        struct.pack_into("<2i", data, 204, 1, HEADER_SIZE)
+        bodypart_offset = HEADER_SIZE
+        model_offset = bodypart_offset + 76
+        mesh_offset = model_offset + 112
+        vertex_info_offset = mesh_offset + 20
+        vertex_offset = vertex_info_offset + 3
+        normal_info_offset = vertex_offset + 36
+        normal_offset = normal_info_offset + 3
+        command_offset = normal_offset + 36
+        struct.pack_into("<64siii", data, bodypart_offset, b"body", 1, 1, model_offset)
+        struct.pack_into("<64sif10i", data, model_offset, b"model", 0, 10.0,
+                         1, mesh_offset, 3, vertex_info_offset, vertex_offset,
+                         3, normal_info_offset, normal_offset, 0, 0)
+        struct.pack_into("<5i", data, mesh_offset, 1, command_offset, 0, 3, 0)
+        data.extend(bytes([0, 0, 0]))
+        data.extend(struct.pack("<9f", *([0.0] * 9)))
+        data.extend(bytes([0, 0, 0]))
+        data.extend(struct.pack("<9f", *([0.0] * 9)))
+        data.extend(struct.pack("<h", 3))
+        data.extend(struct.pack("<12h", 0,0,0,0, 1,1,16,0, 2,2,16,16))
+        data.extend(struct.pack("<h", 0))
+        struct.pack_into("<i", data, 72, len(data))
+        path.write_bytes(data)
+
+    def test_decodes_bodypart_mesh_triangle_and_uvs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "fixture.mdl"
+            self.make_mdl(path)
+            result = inspect_mdl_geometry(path)
+            self.assertEqual(result["counts"]["meshes"], 1)
+            self.assertEqual(result["counts"]["triangles"], 1)
+            tri = result["bodyparts"][0]["models"][0]["meshes"][0]["triangles"][0]
+            self.assertEqual([v["s"] for v in tri], [0, 16, 16])
+            self.assertEqual([v["t"] for v in tri], [0, 0, 16])
+
+    def test_rejects_bad_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad.mdl"
+            path.write_bytes(b"not mdl")
+            with self.assertRaises(MdlGeometryError):
+                inspect_mdl_geometry(path)
+
+if __name__ == "__main__":
+    unittest.main()
