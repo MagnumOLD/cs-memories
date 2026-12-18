@@ -6,7 +6,9 @@ The engine build workflow now has a bounded installed-client startup probe on al
 - Linux x64: run the installed `xash3d` under Xvfb with `-help +quit`; accept a clean exit or survival through the eight-second timeout window.
 - CI creates only an empty temporary `valve/liblist.gam` marker. It does not download, copy, or redistribute proprietary game content.
 
-Latest verified matrix: [engine compatibility probe 50411338249](https://github.com/MagnumOLD/cs-memories/actions/runs/50411338249) completed the installed-client smoke step on Linux x64, Windows x64, and Windows Win32. Windows processes survived the five-second liveness window; Linux returned a clean exit code under Xvfb.\n\nThis is deliberately a **process-start/liveness gate**, not a game-runtime acceptance test. It can catch missing executables, loader failures, immediate crashes, and some startup regressions. It does not prove that the engine loaded a real BSP, WAD, ReGameDLL, renderer scene, or playable match.
+Latest verified matrix: [engine compatibility probe 50411338249](https://github.com/MagnumOLD/cs-memories/actions/runs/50411338249) completed the installed-client smoke step on Linux x64, Windows x64, and Windows Win32. Windows processes survived the five-second liveness window; Linux returned a clean exit code under Xvfb.
+
+This is deliberately a **process-start/liveness gate**, not a game-runtime acceptance test. It can catch missing executables, loader failures, immediate crashes, and some startup regressions. It does not prove that the engine loaded a real BSP, WAD, ReGameDLL, renderer scene, or playable match.
 
 ## Remaining runtime gates
 
