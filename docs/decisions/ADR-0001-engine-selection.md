@@ -88,3 +88,41 @@ Counter-Strike: Memories должна быть самостоятельной и
 Xash3D FWGS остаётся главным кандидатом на клиентскую основу. ReGameDLL_CS рассматривается как кандидат для игровой логики, в том числе с перспективой 64-bit сборки. ReHLDS рассматривается отдельно для dedicated server.
 
 Решение всё ещё **не принято**. Следующий обязательный шаг — практическая сборка чистых исходников и проверка загрузки Counter-Strike, карт, моделей и игрового модуля. До этих тестов совместимость связки не считается доказанной.
+
+
+## Зафиксированная upstream-версия и проверка сборки
+
+На 2026-12-18 ветка `master` официального Xash3D FWGS указывает на commit:
+
+- Repository: `FWGS/xash3d-fwgs`
+- Commit: `8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c`
+- Commit message: `ref: null: simulate textures being loaded (only checks if imagelib parsed them successfully, doesn't store RGBA data)`
+
+В исходном `wscript` подтверждены:
+- ключ `-8 / --64bits` включает 64-bit target;
+- для MSVC при этом выбирается target `x64`;
+- без `-8` Windows x86/x64 host может собирать 32-bit target по умолчанию для совместимости.
+
+Официальный Windows CI-скрипт upstream использует SDL2 Visual C++ development package, Waf configure/build/install и добавляет `-8` для `amd64`.
+
+В этом репозитории добавлен workflow:
+- `.github/workflows/engine-probe.yml`
+- Windows x64 на GitHub-hosted runner;
+- checkout Xash3D по фиксированному commit SHA с recursive submodules;
+- SDL2 development package 2.32.10;
+- Waf configure/build/install;
+- изолированный build artifact.
+
+Workflow — проверка сборки upstream-движка, а не доказательство совместимости с Counter-Strike. Он пока не подтверждает запуск CS game DLL, загрузку наших карт, моделей, сетевые сценарии или работоспособность будущего renderer.
+
+Ограничение текущей рабочей среды: локальный clone upstream выполнить не удалось из-за отсутствия DNS/network доступа к github.com. Поэтому практическая компиляция должна выполняться GitHub Actions runner; результат нужно проверить по фактическому статусу job и build artifact.
+
+## Следующая техническая проверка
+
+После успешной сборки upstream:
+1. проверить, какие клиентские и серверные бинарники реально получены;
+2. определить совместимую версию ReGameDLL_CS и способ её сборки под ту же архитектуру;
+3. получить законно установленный набор CS 1.6 ресурсов как внешний локальный тестовый input, не коммитить его;
+4. проверить запуск клиента и загрузку `de_dust2`;
+5. проверить игровые DLL, модели, текстуры, звук и базовый матч;
+6. только после этого решить, остаётся ли Xash3D основой проекта.
