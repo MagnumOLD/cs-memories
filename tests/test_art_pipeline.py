@@ -48,14 +48,14 @@ class WadTests(unittest.TestCase):
     def test_masked_texture_keeps_palette_transparency(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            mip = make_miptex(name=b"{MASK}", pixel_index=255)
+            mip = make_miptex(name=b"{MASK", pixel_index=255)
             directory = WAD_HEADER.size + len(mip)
-            lump = LUMP_HEADER.pack(WAD_HEADER.size, len(mip), len(mip), 0x43, 0, 0, b"{MASK}")
+            lump = LUMP_HEADER.pack(WAD_HEADER.size, len(mip), len(mip), 0x43, 0, 0, b"{MASK")
             wad = root / "masked.wad"
             wad.write_bytes(WAD_HEADER.pack(b"WAD3", 1, directory) + mip + lump)
             extract_wad3(wad, root / "out")
-            image = Image.open(root / "out" / "0000_{MASK}.png")
-            self.assertEqual(image.info.get("transparency"), 255)
+            with Image.open(root / "out" / "0000_{MASK.png") as image:
+                self.assertEqual(image.info.get("transparency"), 255)
 
     def test_reject_bad_signature(self):
         with tempfile.TemporaryDirectory() as temp:
