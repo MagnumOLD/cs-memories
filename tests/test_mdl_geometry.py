@@ -46,6 +46,34 @@ class MdlGeometryTests(unittest.TestCase):
             self.assertEqual(model["vertex_bounds_model_space"]["dimensions"], [2.0, 4.0, 6.0])
             self.assertFalse(result["coordinate_policy"]["rescale_applied"])
 
+
+    def test_decodes_sequence_descriptors(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "sequence.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            sequence_offset = len(data)
+            descriptor = struct.pack("<32sf10i3f2i6f3i2f2f6i",
+                b"idle".ljust(32, b"\\0"), 30.0,
+                1, 2, 3, 0, 0, 40, 0, 0, 0, 0,
+                0.0, 0.0, 0.0, 0, 0,
+                -1.0, -2.0, -3.0, 1.0, 2.0, 3.0,
+                1, 0, 0, 0, 0.0, 0.0, 0.0, 0.0,
+                -1, 0, 0, 0, 0, 0)
+            self.assertEqual(len(descriptor), 172)
+            data.extend(descriptor)
+            struct.pack_into("<2i", data, 164, 1, sequence_offset)
+            struct.pack_into("<i", data, 72, len(data))
+            path.write_bytes(data)
+            result = inspect_mdl_geometry(path)
+            self.assertEqual(result["counts"]["sequences"], 1)
+            seq = result["sequences"][0]
+            self.assertEqual(seq["label"], "idle")
+            self.assertEqual(seq["frame_count"], 40)
+            self.assertEqual(seq["bounds_min"], [-1.0, -2.0, -3.0])
+            self.assertEqual(seq["bounds_max"], [1.0, 2.0, 3.0])
+            self.assertEqual(seq["blend_count"], 1)
+
     def test_rejects_bad_header(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad.mdl"
