@@ -53,7 +53,7 @@ jobs:
       - name: Configure Xash3D FWGS for Windows x64
         shell: cmd
         working-directory: engine/xash3d-fwgs
-        run: waf.bat configure -s SDL2_VC -T release --enable-utils --enable-tests --enable-lto --enable-tui -8
+        run: waf.bat configure -s SDL2_VC -T release --enable-utils --enable-tests --enable-lto -8
 
       - name: Build Xash3D FWGS
         shell: cmd
