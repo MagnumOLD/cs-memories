@@ -114,6 +114,34 @@ class GeometryComparisonTests(unittest.TestCase):
             self.assertFalse(checks["attachment identities, bones and transforms"]["passed"])
             self.assertFalse(checks["animation sequence identities and timing"]["passed"])
 
+    def test_detects_per_frame_animation_motion_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, derivative = root / "s.json", root / "d.json"
+            original = report()
+            changed = report()
+            original["sequences"] = [{
+                "label": "walk", "fps": 30.0, "frame_count": 2,
+                "bounds_min": [-1,-1,-1], "bounds_max": [1,1,1],
+                "animation": {"status": "decoded", "decoded_blends": [{
+                    "blend_index": 0, "bones": [{
+                        "bone_name": "root",
+                        "position": [[0.0, 1.0], [0.0, 0.0], [0.0, 0.0]],
+                        "rotation": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]]
+                    }]
+                }]}
+            }]
+            changed["sequences"] = json.loads(json.dumps(original["sequences"]))
+            changed["sequences"][0]["animation"]["decoded_blends"][0]["bones"][0]["position"][0][1] = 0.5
+            self.write_json(source, original)
+            self.write_json(derivative, changed)
+            result = compare_geometry(source, derivative)
+            self.assertEqual(result["status"], "rejected")
+            motion = result["sequences"]["walk"]["animation_motion"]
+            self.assertFalse(motion["passed"])
+            self.assertEqual(motion["max_absolute_error"], 0.5)
+            self.assertEqual(motion["compared_samples"], 12)
+
     def test_rejects_non_finite_coordinates(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
