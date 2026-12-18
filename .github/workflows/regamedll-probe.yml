@@ -1,0 +1,136 @@
+name: ReGameDLL compatibility probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/regamedll-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-win32:
+    name: Build ReGameDLL_CS Windows Win32
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout ReGameDLL_CS 5.30.0.814
+        uses: actions/checkout@v4
+        with:
+          repository: rehlds/ReGameDLL_CS
+          ref: 5.30.0.814
+          path: third_party/ReGameDLL_CS
+          submodules: false
+          fetch-depth: 1
+
+      - name: Fetch submodules with retry
+        shell: pwsh
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          for ($attempt = 1; $attempt -le 5; $attempt++) {
+            git submodule sync --recursive
+            git submodule update --init --recursive
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($attempt -eq 5) { throw "Submodule checkout failed after $attempt attempts" }
+            Write-Host "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
+            Start-Sleep -Seconds 20
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build and run upstream unit tests
+        shell: pwsh
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          msbuild msvc/ReGameDLL.sln -p:Configuration=Tests -p:Platform=Win32 /t:Clean,Build /p:XPDeprecationWarning=false
+          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL unit-test target failed to build" }
+          & ".\msvc\Tests\mp.exe"
+          $testExit = $LASTEXITCODE
+          if ($testExit -ne 0 -and $testExit -ne 3) {
+            throw "ReGameDLL unit tests failed with exit code $testExit"
+          }
+          Write-Host "Upstream unit-test process exit code: $testExit (0 or 3 accepted by upstream CI)"
+
+      - name: Build Windows Win32 GameDLL
+        shell: pwsh
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          msbuild msvc/ReGameDLL.sln -p:Configuration=Release -p:Platform=Win32 /t:Clean,Build /p:XPDeprecationWarning=false
+          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release build failed" }
+          if (!(Test-Path "msvc\Release\mp.dll")) { throw "Expected mp.dll was not produced" }
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls" | Out-Null
+          Copy-Item "msvc\Release\mp.dll" "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls\mp.dll"
+
+      - name: Upload Windows Win32 GameDLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: regamedll-cs-windows-win32
+          path: artifacts/regamedll-win32
+          if-no-files-found: error
+          retention-days: 14
+
+  linux-x64:
+    name: Build ReGameDLL_CS Linux x64 for Xash3D ABI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout ReGameDLL_CS 5.30.0.814
+        uses: actions/checkout@v4
+        with:
+          repository: rehlds/ReGameDLL_CS
+          ref: 5.30.0.814
+          path: third_party/ReGameDLL_CS
+          submodules: false
+          fetch-depth: 1
+
+      - name: Fetch submodules with retry
+        shell: bash
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          for attempt in 1 2 3 4 5; do
+            git submodule sync --recursive
+            if git submodule update --init --recursive; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Submodule checkout failed after $attempt attempts"
+              exit 1
+            fi
+            echo "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
+            sleep 20
+          done
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake
+
+      - name: Configure Xash3D-compatible 64-bit build
+        working-directory: third_party/ReGameDLL_CS
+        run: cmake -S . -B build -DXASH_COMPAT=ON -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        working-directory: third_party/ReGameDLL_CS
+        run: cmake --build build --parallel 2
+
+      - name: Verify binary architecture and ABI filename
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          test -f build/regamedll/cs_amd64.so
+          file build/regamedll/cs_amd64.so
+          readelf -h build/regamedll/cs_amd64.so | grep -E 'Class:.*ELF64|Machine:.*X86-64'
+
+      - name: Stage Linux x64 GameDLL
+        run: |
+          mkdir -p artifacts/regamedll-linux-x64/cstrike/dlls
+          cp third_party/ReGameDLL_CS/build/regamedll/cs_amd64.so artifacts/regamedll-linux-x64/cstrike/dlls/
+
+      - name: Upload Linux x64 GameDLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: regamedll-cs-linux-x64-xash
+          path: artifacts/regamedll-linux-x64
+          if-no-files-found: error
+          retention-days: 14
