@@ -91,7 +91,8 @@ def inspect_mdl_geometry(path: Path) -> dict:
              normal_count, normal_info_offset, normal_offset, group_count, group_offset) = values[3:]
             if min(mesh_count, vertex_count, normal_count, group_count) < 0 or max(mesh_count, vertex_count, normal_count, group_count) > MAX_RECORDS:
                 raise MdlGeometryError(f"Model {model_name!r} has invalid geometry counts")
-            if mesh_count:\n                _range(data, mesh_offset, mesh_count * STUDIO_MESH.size, f"Model {model_name} mesh table", declared)
+            if mesh_count:
+                _range(data, mesh_offset, mesh_count * STUDIO_MESH.size, f"Model {model_name} mesh table", declared)
             # Vertex and normal arrays are 3-byte packed vectors; the parallel info arrays are byte indices.
             if vertex_count:
                 _range(data, vertex_offset, vertex_count * 12, f"Model {model_name} vertex array", declared)
