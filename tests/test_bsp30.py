@@ -51,7 +51,7 @@ class BspTests(unittest.TestCase):
             self.assertEqual(result["geometry_summary"]["bsp_model_count"], 0)
             self.assertEqual(result["embedded_texture_count"], 1)
             self.assertEqual(result["external_texture_slots"], 1)
-            self.assertEqual(result["unresolved_external_face_references"], 0)
+            self.assertEqual(result["external_face_reference_count"], 0)
             self.assertEqual(result["external_texture_names"], ["BRICK_WAD"])
             self.assertEqual(result["texture_usage"], [
                 {"name": "STONE", "face_reference_count": 1},
