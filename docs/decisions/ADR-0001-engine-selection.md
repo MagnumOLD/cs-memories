@@ -229,3 +229,14 @@ Workflow `.github/workflows/engine-probe.yml` объединяет в одном
 Windows Win32 и Linux x64 GameDLL теперь собираются рядом с соответствующими клиентами в одном job и попадают в единый платформенный artifact. Отдельные package workflows выполняют структурную и архитектурную проверку этих комплектов. Это исключает ручное смешивание результатов разных запусков.
 
 Полная матрица [run 50387723386](https://github.com/MagnumOLD/cs-memories/actions/runs/50387723386) на момент записи ещё выполняла компиляцию. Успешный runtime запуск, загрузка GameDLL и старт матча по-прежнему не подтверждены.
+
+
+## Обновление результатов матрицы сборки (2026-12-19)
+
+Полный matrix run [50389428423](https://github.com/MagnumOLD/cs-memories/actions/runs/50389428423) завершился успешно на всех трёх job:
+
+- Windows Win32: Xash3D FWGS, engine tests, ReGameDLL_CS Win32, проверка PE x86 и упаковка согласованной пары.
+- Windows x64: Xash3D FWGS client и engine tests.
+- Linux x64: Xash3D FWGS, engine tests, ReGameDLL_CS с `XASH_COMPAT=ON`, проверка ELF64/x86-64.
+
+Это подтверждает воспроизводимую сборку трёх платформенных конфигураций на закреплённых upstream версиях. Это **не** подтверждает runtime-запуск клиента с GameDLL, загрузку утверждённого `de_dust2`, полноценный матч или пригодность текущего renderer для графики нового поколения. Решение о движке остаётся предварительным до runtime-проверок и отдельного renderer feasibility assessment.
