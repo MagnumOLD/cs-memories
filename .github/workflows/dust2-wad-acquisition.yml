@@ -2,6 +2,9 @@ name: Dust2 WAD acquisition
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dust2-wad-acquisition.yml'
 
 permissions:
   contents: read
