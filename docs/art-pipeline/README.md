@@ -41,9 +41,9 @@ python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-texture
 
 Compare a candidate Dust2 BSP against the approved gameplay baseline (source SHA, CT/T spawns, bombsite and buy-zone brush bounds, and world extents):
 ```sh
-python -m tools.art_pipeline.audit_bsp_gameplay \\
-  work/reports/de_dust2-original.json work/reports/de_dust2-candidate.json \\
-  --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \\
+python -m tools.art_pipeline.audit_bsp_gameplay \
+  work/reports/de_dust2-original.json work/reports/de_dust2-candidate.json \
+  --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \
   --json work/reviews/de_dust2-gameplay-audit.json
 ```
 
@@ -75,15 +75,15 @@ The geometry comparator checks matching model bounds, dimensions, proportions, p
 
 Generate a labeled contact sheet for visual landmark review (transparency is shown against a checkerboard):
 ```sh
-python -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \\
+python -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \
   --root work/extracted --columns 4 --out work/reviews/cs-dust-contact-sheet.png
 ```
 
 Catalog extracted WAD textures, retain source and pixel hashes, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):
 ```sh
-python -m tools.art_pipeline.texture_catalog --root work/extracted \\
-  --report work/reports/cs_dust.json --report work/reports/halflife.json \\
-  --report work/reports/decals.json --max-hamming 4 \\
+python -m tools.art_pipeline.texture_catalog --root work/extracted \
+  --report work/reports/cs_dust.json --report work/reports/halflife.json \
+  --report work/reports/decals.json --max-hamming 4 \
   --out work/reviews/dust2-texture-catalog.json
 ```
 
