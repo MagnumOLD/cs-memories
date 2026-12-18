@@ -1,22 +1,20 @@
-"""Read-only GoldSrc BSP v30 inspection for map texture dependencies.
-
-This reader only inspects headers, texture slots, texinfo, faces, and entity WAD references.
-"""
+"""Read-only GoldSrc BSP v30 inspection, including face-to-texture UV correspondence."""
 from __future__ import annotations
-import argparse, json, re, struct
+import argparse, json, math, re, struct
 from collections import Counter
 from pathlib import Path
 
-HEADER = struct.Struct("<i")
 LUMP = struct.Struct("<ii")
 TEXINFO = struct.Struct("<8fii")
 FACE = struct.Struct("<HHiHH4si")
 MIPTEX = struct.Struct("<16sII4I")
+VERTEX = struct.Struct("<3f")
+EDGE = struct.Struct("<HH")
+I32 = struct.Struct("<i")
 LUMP_COUNT = 15
-LUMP_TEXTURES = 2
-LUMP_ENTITIES = 0
-LUMP_TEXINFO = 6
-LUMP_FACES = 7
+MAX_RECORDS = 2_000_000
+LUMP_ENTITIES, LUMP_TEXTURES, LUMP_VERTICES = 0, 2, 3
+LUMP_TEXINFO, LUMP_FACES, LUMP_EDGES, LUMP_SURFEDGES = 6, 7, 12, 13
 
 class Bsp30Error(ValueError):
     pass
@@ -25,16 +23,16 @@ def _read_lumps(data: bytes):
     header_size = 4 + LUMP_COUNT * LUMP.size
     if len(data) < header_size:
         raise Bsp30Error("BSP file is shorter than its header")
-    version = HEADER.unpack_from(data)[0]
+    version = struct.unpack_from("<i", data)[0]
     if version != 30:
         raise Bsp30Error(f"Expected GoldSrc BSP version 30, got {version}")
     lumps = []
     for index in range(LUMP_COUNT):
         offset, length = LUMP.unpack_from(data, 4 + index * LUMP.size)
+        if length == 0 and offset == 0:
+            lumps.append(b"")
+            continue
         if offset < header_size or length < 0 or offset + length > len(data):
-            if length == 0 and offset == 0:
-                lumps.append(b"")
-                continue
             raise Bsp30Error(f"Lump {index} has an invalid range")
         lumps.append(data[offset:offset + length])
     return lumps
@@ -45,9 +43,15 @@ def _entity_wads(blob: bytes) -> list[str]:
     if not world:
         return []
     match = re.search(r'"wad"\s+"([^"]*)"', world.group(1), flags=re.I)
-    if not match:
-        return []
-    return [item.strip() for item in match.group(1).split(";") if item.strip()]
+    return [x.strip() for x in match.group(1).split(";") if x.strip()] if match else []
+
+def _records(blob: bytes, record: struct.Struct, label: str):
+    if len(blob) % record.size:
+        raise Bsp30Error(f"{label} lump size is not a multiple of {record.size} bytes")
+    count = len(blob) // record.size
+    if count > MAX_RECORDS:
+        raise Bsp30Error(f"{label} lump exceeds the safety record limit")
+    return [record.unpack_from(blob, pos) for pos in range(0, len(blob), record.size)]
 
 def inspect_bsp(path: Path) -> dict:
     data = path.read_bytes()
@@ -56,7 +60,7 @@ def inspect_bsp(path: Path) -> dict:
     if len(texture_lump) < 4:
         raise Bsp30Error("Texture lump is missing its count")
     count = struct.unpack_from("<i", texture_lump)[0]
-    if count < 0 or count > 1_000_000 or 4 + count * 4 > len(texture_lump):
+    if count < 0 or count > MAX_RECORDS or 4 + count * 4 > len(texture_lump):
         raise Bsp30Error("Texture directory is invalid")
     texture_entries = []
     for index in range(count):
@@ -72,47 +76,76 @@ def inspect_bsp(path: Path) -> dict:
             raise Bsp30Error(f"Texture {index} has invalid dimensions")
         texture_entries.append({"index": index, "embedded": True, "name": name, "width": width, "height": height})
 
-    texinfo_lump = lumps[LUMP_TEXINFO]
-    faces_lump = lumps[LUMP_FACES]
-    if len(texinfo_lump) % TEXINFO.size:
-        raise Bsp30Error("Texinfo lump size is not a multiple of 40 bytes")
-    if len(faces_lump) % FACE.size:
-        raise Bsp30Error("Face lump size is not a multiple of 20 bytes")
-    texinfos = [TEXINFO.unpack_from(texinfo_lump, pos) for pos in range(0, len(texinfo_lump), TEXINFO.size)]
-    usage = Counter()
-    unresolved = 0
-    for pos in range(0, len(faces_lump), FACE.size):
-        face = FACE.unpack_from(faces_lump, pos)
-        texinfo_index = face[4]
+    texinfos = _records(lumps[LUMP_TEXINFO], TEXINFO, "Texinfo")
+    faces = _records(lumps[LUMP_FACES], FACE, "Face")
+    vertices = _records(lumps[LUMP_VERTICES], VERTEX, "Vertex")
+    edges = _records(lumps[LUMP_EDGES], EDGE, "Edge")
+    surfedges = [x[0] for x in _records(lumps[LUMP_SURFEDGES], I32, "Surfedge")]
+    usage, unresolved, mappings = Counter(), 0, []
+
+    for face_index, face in enumerate(faces):
+        plane_index, side, first_edge, edge_count, texinfo_index = face[:5]
         if texinfo_index >= len(texinfos):
-            raise Bsp30Error(f"Face references missing texinfo {texinfo_index}")
-        miptex_index = texinfos[texinfo_index][8]
+            raise Bsp30Error(f"Face {face_index} references missing texinfo {texinfo_index}")
+        if first_edge < 0 or edge_count < 0 or first_edge + edge_count > len(surfedges):
+            raise Bsp30Error(f"Face {face_index} has an invalid surfedge range")
+        info = texinfos[texinfo_index]
+        miptex_index, tex_flags = info[8], info[9]
         if miptex_index < 0 or miptex_index >= len(texture_entries):
             raise Bsp30Error(f"Texinfo references missing miptex {miptex_index}")
-        name = texture_entries[miptex_index]["name"]
-        if name is None:
+        texture = texture_entries[miptex_index]
+        if texture["name"] is None:
             unresolved += 1
         else:
-            usage[name] += 1
+            usage[texture["name"]] += 1
+
+        polygon = []
+        for surfedge in surfedges[first_edge:first_edge + edge_count]:
+            edge_index = abs(surfedge)
+            if edge_index >= len(edges):
+                raise Bsp30Error(f"Face {face_index} references missing edge {edge_index}")
+            edge = edges[edge_index]
+            vertex_index = edge[0] if surfedge >= 0 else edge[1]
+            if vertex_index >= len(vertices):
+                raise Bsp30Error(f"Edge {edge_index} references missing vertex {vertex_index}")
+            xyz = vertices[vertex_index]
+            s = sum(info[i] * xyz[i] for i in range(3)) + info[3]
+            t = sum(info[i + 4] * xyz[i] for i in range(3)) + info[7]
+            item = {"vertex_index": vertex_index, "position": [round(v, 6) for v in xyz],
+                    "texture_s": round(s, 6), "texture_t": round(t, 6)}
+            if texture["width"] and texture["height"]:
+                item["texture_pixel_wrapped"] = [round(s % texture["width"], 6), round(t % texture["height"], 6)]
+                item["uv_wrapped"] = [round((s % texture["width"]) / texture["width"], 8),
+                                      round((t % texture["height"]) / texture["height"], 8)]
+            polygon.append(item)
+
+        if polygon and texture["width"] and texture["height"]:
+            sv, tv = [p["texture_s"] for p in polygon], [p["texture_t"] for p in polygon]
+            mins = [math.floor(min(sv) / 16) * 16, math.floor(min(tv) / 16) * 16]
+            extents = [math.ceil(max(sv) / 16) * 16 - mins[0], math.ceil(max(tv) / 16) * 16 - mins[1]]
+        else:
+            mins, extents = None, None
+        mappings.append({"face_index": face_index, "plane_index": plane_index, "side": side,
+                         "texinfo_index": texinfo_index, "miptex_index": miptex_index,
+                         "texture_name": texture["name"], "texture_flags": tex_flags,
+                         "texture_mins_16": mins, "texture_extents_16": extents, "vertices": polygon})
+
     for entry in texture_entries:
         if entry["name"] is not None:
             entry["face_reference_count"] = usage.get(entry["name"], 0)
     return {
-        "source": path.name,
-        "source_bytes": len(data),
-        "bsp_version": 30,
-        "texture_count": count,
-        "embedded_texture_count": sum(1 for x in texture_entries if x["embedded"]),
-        "external_texture_slots": sum(1 for x in texture_entries if not x["embedded"]),
-        "unresolved_external_face_references": unresolved,
-        "textures": texture_entries,
-        "texture_usage": [{"name": name, "face_reference_count": n} for name, n in sorted(usage.items())],
-        "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
+        "source": path.name, "source_bytes": len(data), "bsp_version": 30, "texture_count": count,
+        "embedded_texture_count": sum(x["embedded"] for x in texture_entries),
+        "external_texture_slots": sum(not x["embedded"] for x in texture_entries),
+        "unresolved_external_face_references": unresolved, "textures": texture_entries,
+        "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
+        "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
+        "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized to the embedded texture dimensions; external texture slots remain unresolved.",
         "note": "Read-only structural inspection. No BSP data was changed."
     }
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Inspect GoldSrc BSP v30 texture slots and WAD dependencies.")
+    parser = argparse.ArgumentParser(description="Inspect GoldSrc BSP v30 texture slots, WAD dependencies and face UV correspondence.")
     parser.add_argument("bsp", type=Path)
     parser.add_argument("--json", type=Path, required=True)
     args = parser.parse_args()
@@ -120,7 +153,7 @@ def main() -> int:
     rendered = json.dumps(result, indent=2, ensure_ascii=False)
     print(rendered)
     args.json.parent.mkdir(parents=True, exist_ok=True)
-    args.json.write_text(rendered + "\\n", encoding="utf-8")
+    args.json.write_text(rendered + "\n", encoding="utf-8")
     return 0
 
 if __name__ == "__main__":
