@@ -1,4 +1,4 @@
-import struct, tempfile, unittest
+import struct, tempfile, unittest, hashlib
 from pathlib import Path
 from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINFO, FACE
 
@@ -46,6 +46,9 @@ class BspTests(unittest.TestCase):
             make_bsp(path)
             result = inspect_bsp(path)
             self.assertEqual(result["texture_count"], 2)
+            self.assertEqual(result["source_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+            self.assertEqual(result["geometry_summary"]["vertex_count"], 3)
+            self.assertEqual(result["geometry_summary"]["bsp_model_count"], 0)
             self.assertEqual(result["embedded_texture_count"], 1)
             self.assertEqual(result["external_texture_slots"], 1)
             self.assertEqual(result["unresolved_external_face_references"], 0)
