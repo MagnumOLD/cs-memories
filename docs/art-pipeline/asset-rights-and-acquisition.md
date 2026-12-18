@@ -15,7 +15,7 @@ This document separates technical provenance from permission to use, modify, and
 
 The Steam Subscriber Agreement grants a personal, non-commercial license to access and use Steam content. Its restrictions section separately prohibits copying, modifying, and creating derivative works from content without Valve's prior written consent, except where the agreement, applicable subscription terms, or law permits otherwise.
 
-Valve's Steamworks documentation describes a default policy for **Source Engine** mods: non-commercial projects based on the official SDK may be distributed under the stated conditions. That page is specifically about Source Engine games/mods. It must not be treated as automatic permission for a standalone GoldSrc-derived engine or a project that redistributes/derives Counter-Strike assets.
+The current Subscriber Agreement also contains separate provisions for Valve Developer Tools (section 2.C) and non-commercial Fan Art incorporating Valve game content (section 2.D). Those provisions may be relevant, but their scope is not self-evidently broad enough to settle this project's exact case: a standalone GoldSrc-derived game that substantially modifies and may distribute derivatives of Counter-Strike maps, models, and textures. Valve's Steamworks page describing a default policy for **Source Engine** mods is likewise scoped to Source Engine games/mods. None of these provisions should be stretched into blanket permission for this project without a written clarification from Valve.
 
 Therefore:
 
@@ -26,7 +26,8 @@ Therefore:
 - Before any Valve-derived assets or derivatives are distributed, obtain written permission or identify an explicit license/policy that clearly covers this exact project and distribution model. If permission is not available, use original replacement assets and keep the proprietary references out of the release.
 
 Official references:
-- Steam Subscriber Agreement, section 2 and section G: https://store.steampowered.com/subscriber_agreement/
+- Steam Subscriber Agreement, especially sections 2.A, 2.C, 2.D, 2.F, and 2.G: https://store.steampowered.com/subscriber_agreement/
+- Valve Support request portal (ask for the request to be routed to the appropriate licensing/legal contact): https://help.steampowered.com/
 - Valve Steamworks guidance for Source Engine mods (scope-limited; not a blanket GoldSrc permission): https://partner.steamgames.com/doc/sdk/uploading/distributing_source_engine
 - Counter-Strike app/depot inventory (third-party index, not a license): https://steamdb.info/app/10/depots/
 - Depot 11 manifest inventory: https://steamdb.info/depot/11/manifests/
@@ -36,14 +37,18 @@ Official references:
 The GameBanana Counter-Strike 1.6 page identifies Colin "Brute" Volrath as the original author and displays a CC BY-NC-ND 4.0 license. The separate Counter-Strike: Source page also displays CC BY-NC-ND 4.0. The "ND" condition does not permit distributing adapted material under that license. Non-commercial intent does not remove the no-derivatives condition.
 
 References:
-- CS 1.6 release page: https://gamebanana.com/mods/85281
-- CS:S release page: https://gamebanana.com/mods/104453
+- CS 1.6 release page and displayed license: https://gamebanana.com/mods/85281
+- CS:S release page and displayed license: https://gamebanana.com/mods/104453
+- Historical interview with Colin "Brute" Volrath confirming his authorship of Tuscan and mentioning his mapping sites: https://www.vakarm.net/news/read/Rencontre-avec-Brute/3971/2.html
+
+The interview is a historical attribution/contact lead, not proof that the old personal websites are still active or that Colin controls every component of every release. The rights holder for each component/version still needs confirmation.
 
 Required before using Tuscan as a source for an upgraded map:
 1. Identify the exact release/version and the actual rights holder(s) for its map geometry, textures, sounds, and any third-party components.
 2. Obtain written permission that expressly allows modification and the intended private/public distribution of derivatives, or locate a different version with an explicit derivative-friendly license.
-3. Preserve attribution and any additional conditions required by the permission/license.
-4. Keep the source package out of this repository unless redistribution is expressly allowed.
+3. Confirm whether the author controls the map geometry and each included texture, sound, and other third-party component; request permission from all relevant rights holders.
+4. Preserve attribution and any additional conditions required by the permission/license.
+5. Keep the source package out of this repository unless redistribution is expressly allowed.
 
 A download mirror marked "proprietary" is not a substitute for permission and is not an approved source.
 
