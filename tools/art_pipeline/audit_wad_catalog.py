@@ -163,7 +163,7 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
         "external_texture_usage": texture_usage,
         "texture_usage_consistency_errors": usage_consistency_errors,
         "unresolved_external_face_references": unresolved_external_face_references,
-        "status": "complete" if not missing and not unnamed_external_slots and not dimension_conflicts else "incomplete",
+        "status": "complete" if not missing and not unnamed_external_slots and not dimension_conflicts and not usage_consistency_errors else "incomplete",
         "note": (
             "Name-based reconciliation only. A matching name does not prove identical pixel content, "
             "palette, provenance, or redistribution rights."
