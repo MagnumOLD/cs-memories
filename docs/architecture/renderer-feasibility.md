@@ -57,7 +57,7 @@ Risks:
 ## Target rendering architecture
 
 1. **GoldSrc compatibility input:** BSP, MDL, WAD, entity, lightmap, and legacy texture data remain the authoritative gameplay and fallback inputs.
-2. **Project asset metadata:** sidecar manifests map original asset identifiers and texture names to authored material sets. No proprietary source asset is copied into the public repository.
+2. **Project asset metadata:** the draft [material sidecar schema](../art-pipeline/material-sidecar.schema.json) maps original asset identifiers and exact source hashes to authored base-color/normal/roughness/metalness/height/AO channels, color spaces, normal-map convention, UV landmarks, and legacy fallback. No proprietary source asset is copied into the public repository.
 3. **Material resolver:** resolves optional base-color, tangent-space normal, roughness, metalness, ambient-occlusion, and height inputs. Missing channels fall back to legacy rendering.
 4. **Legacy-compatible scene path:** original BSP surfaces, lightmaps, decals, water, sprites, and studio models continue to render when no project material is available.
 5. **Optional modern passes:** material shading first; then controlled shadowing, ambient occlusion, reflections, and post-processing as separate measured features.
