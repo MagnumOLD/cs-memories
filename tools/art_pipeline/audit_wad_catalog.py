@@ -13,7 +13,7 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
     bsp_textures = bsp.get("textures", [])
     external = [
         item for item in bsp_textures
-        if item.get("external") is True or item.get("storage") == "external_wad"
+        if item.get("external") is True or item.get("embedded") is False or item.get("storage") == "external_wad"
     ]
     external_by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
     unnamed_external_slots = []
