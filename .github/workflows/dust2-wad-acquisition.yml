@@ -1,0 +1,94 @@
+name: Dust2 WAD acquisition
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acquire-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Diagnose runner network and acquire WAD archives
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p work/dust2-wads/source work/dust2-wads/extracted work/dust2-wads/reports
+
+          urls=(
+            "halflife.wad|https://raw.githubusercontent.com/raub/valve_addon/master/halflife.wad"
+            "decals.wad|https://cs16.weba.ru/cs16_files/decals.wad"
+            "cs_dust.wad|https://cs16.weba.ru/cs16_files/cs_dust.wad"
+          )
+
+          : > work/dust2-wads/reports/network-diagnostics.txt
+          for host in raw.githubusercontent.com cs16.weba.ru; do
+            {
+              echo "=== DNS: $host ==="
+              getent ahosts "$host" || true
+              echo
+            } | tee -a work/dust2-wads/reports/network-diagnostics.txt
+          done
+
+          failures=0
+          for item in "${urls[@]}"; do
+            name="${item%%|*}"
+            url="${item#*|}"
+            target="work/dust2-wads/source/$name"
+            echo "Downloading $name from $url"
+            if ! curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 \
+              --connect-timeout 20 --max-time 300 --output "$target" "$url"; then
+              echo "DOWNLOAD_FAILED $name $url" | tee -a work/dust2-wads/reports/download-status.txt
+              failures=$((failures + 1))
+              continue
+            fi
+            if ! file "$target" | tee -a work/dust2-wads/reports/download-status.txt; then
+              failures=$((failures + 1))
+              continue
+            fi
+            sha256sum "$target" | tee -a work/dust2-wads/reports/sha256.txt
+            if [[ "$(head -c 4 "$target")" != "WAD3" ]]; then
+              echo "INVALID_WAD3 $name" | tee -a work/dust2-wads/reports/download-status.txt
+              failures=$((failures + 1))
+              rm -f "$target"
+              continue
+            fi
+            echo "DOWNLOADED_AND_SIGNATURE_VALID $name" | tee -a work/dust2-wads/reports/download-status.txt
+          done
+
+          printf 'download_failures=%s\n' "$failures" | tee -a work/dust2-wads/reports/summary.txt
+
+      - name: Install art pipeline dependencies
+        run: python -m pip install -r requirements-art-pipeline.txt
+
+      - name: Parse and extract every valid WAD3 archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          shopt -s nullglob
+          found=0
+          for wad in work/dust2-wads/source/*.wad; do
+            found=$((found + 1))
+            base="$(basename "$wad" .wad)"
+            python -m tools.art_pipeline.wad3 "$wad" \
+              --out "work/dust2-wads/extracted/$base" \
+              --json "work/dust2-wads/reports/$base.json"
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "No WAD3 archives were downloaded successfully." >&2
+            exit 1
+          fi
+
+      - name: Upload acquisition evidence and extracted textures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dust2-wad-acquisition
+          path: work/dust2-wads/
+          if-no-files-found: warn
+          retention-days: 14
