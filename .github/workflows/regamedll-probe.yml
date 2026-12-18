@@ -35,21 +35,24 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build Windows Win32 GameDLL
+      - name: Build Windows Win32 GameDLL without legacy solution tests
         shell: pwsh
         working-directory: third_party/ReGameDLL_CS
         run: |
-          msbuild msvc/ReGameDLL.sln -p:Configuration=Release -p:Platform=Win32 /t:Clean,Build /p:XPDeprecationWarning=false
-          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release build failed" }
-          if (!(Test-Path "msvc\Release\mp.dll")) { throw "Expected mp.dll was not produced" }
-          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls" | Out-Null
-          Copy-Item "msvc\Release\mp.dll" "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls\mp.dll"
+          $solutionDir = "$(Get-Location)\\msvc\\"
+          msbuild regamedll/msvc/ReGameDLL.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:SolutionDir="$solutionDir" /t:Clean,Build /p:XPDeprecationWarning=false
+          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release project build failed" }
+          $dll = Get-ChildItem -Path . -Filter mp.dll -File -Recurse | Where-Object { $_.FullName -notmatch "\\\\(dep|third_party)\\\\" } | Select-Object -First 1
+          if ($null -eq $dll) { throw "Expected mp.dll was not produced by the GameDLL project" }
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls" | Out-Null
+          Copy-Item $dll.FullName "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll"
+          Write-Host "Staged GameDLL from $($dll.FullName)"
 
       - name: Verify Windows DLL architecture
         shell: pwsh
         run: |
           $dumpbin = (Get-Command dumpbin.exe -ErrorAction Stop).Source
-          & $dumpbin /headers "$env:GITHUB_WORKSPACE\artifacts\regamedll-win32\cstrike\dlls\mp.dll" | Select-String "machine"
+          & $dumpbin /headers "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll" | Select-String "machine"
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect mp.dll architecture" }
 
       - name: Upload Windows Win32 GameDLL
