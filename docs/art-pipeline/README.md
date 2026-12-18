@@ -76,7 +76,15 @@ The geometry comparator checks matching model bounds, dimensions, proportions, p
 Generate a labeled contact sheet for visual landmark review (transparency is shown against a checkerboard):
 ```sh
 python -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \
-  --root work/extracted --columns 4 --out work/reviews/cs-dust-contact-sheet.png
+  --root work/extracted --columns 4 \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandRoadTgt.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandRoadTgtA.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandRoadTgtB.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandWllDoor2.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandWllWndw2.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/SandWllWndw3.json \
+  --landmarks docs/art-pipeline/landmarks/de_dust2/csSandWall2.json \
+  --out work/reviews/dust2-landmark-review-sheet.png
 ```
 
 Catalog extracted WAD textures, retain source and pixel hashes, distinguish byte-identical from pixel-identical duplicates, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):
