@@ -129,9 +129,14 @@ def inspect_mdl_geometry(path: Path) -> dict:
             if mesh_count:
                 _range(data, mesh_offset, mesh_count * STUDIO_MESH.size, f"Model {model_name} mesh table", declared)
             # Vertex and normal arrays are 3-byte packed vectors; the parallel info arrays are byte indices.
+            vertices, vertex_bones = [], []
             if vertex_count:
                 _range(data, vertex_offset, vertex_count * 12, f"Model {model_name} vertex array", declared)
-                _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)\n                vertices = [list(struct.unpack_from("<3f", data, vertex_offset + i * 12)) for i in range(vertex_count)]\n                vertex_bones = list(data[vertex_info_offset:vertex_info_offset + vertex_count])\n                if num_bones and any(b >= num_bones for b in vertex_bones):\n                    raise MdlGeometryError(f"Model {model_name!r} references an invalid vertex bone")
+                _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)
+                vertices = [list(struct.unpack_from("<3f", data, vertex_offset + i * 12)) for i in range(vertex_count)]
+                vertex_bones = list(data[vertex_info_offset:vertex_info_offset + vertex_count])
+                if num_bones and any(b >= num_bones for b in vertex_bones):
+                    raise MdlGeometryError(f"Model {model_name!r} references an invalid vertex bone")
             if normal_count:
                 _range(data, normal_offset, normal_count * 12, f"Model {model_name} normal array", declared)
                 _range(data, normal_info_offset, normal_count, f"Model {model_name} normal-bone array", declared)
@@ -154,7 +159,11 @@ def inspect_mdl_geometry(path: Path) -> dict:
                 total_meshes += 1
                 total_triangles += len(triangles)
             models.append({"model_index": model_i, "name": model_name, "type": model_type,
-                           "bounding_radius": radius, "vertex_count": vertex_count,
+                           "bounding_radius": radius, "vertex_count": vertex_count, "vertices_model_space": vertices,
+                           "vertex_bone_indices": vertex_bones,
+                           "vertex_bounds_model_space": ({"min": [min(p[i] for p in vertices) for i in range(3)],
+                             "max": [max(p[i] for p in vertices) for i in range(3)],
+                             "dimensions": [max(p[i] for p in vertices) - min(p[i] for p in vertices) for i in range(3)]} if vertices else None),
                            "normal_count": normal_count, "meshes": meshes})
         bodyparts.append({"bodypart_index": bp_i, "name": _name(raw_name), "model_count": model_count,
                           "base": base, "models": models})
@@ -164,8 +173,10 @@ def inspect_mdl_geometry(path: Path) -> dict:
             "counts": {"bones": num_bones, "hitboxes": num_hitboxes, "sequences": num_sequences,
                        "textures": num_textures, "bodyparts": num_bodyparts,
                        "meshes": total_meshes, "triangles": total_triangles},
-            "bodyparts": bodyparts,
-            "scope_note": "Decodes bodypart/model/mesh tables and triangle strip/fan command streams, including per-corner texture pixel coordinates. Bone, hitbox and animation records are counted but not yet decoded.",
+            "bones": bones, "hitboxes": hitboxes, "bodyparts": bodyparts,
+            "coordinate_policy": {"units": "original GoldSrc model units", "space": "MDL model-local",
+                                  "rescale_applied": False, "note": "Vertex, bone-channel and hitbox values are exported without normalization or axis conversion."},
+            "scope_note": "Decodes geometry, UVs, model-space vertex positions, bone hierarchy and hitbox bounds. Sequence/animation records, attachments and external T.mdl pairing are not yet decoded.",
             "note": "Read-only inspection. The source MDL is never modified."}
 
 def main() -> int:
