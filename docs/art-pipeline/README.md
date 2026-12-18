@@ -27,3 +27,32 @@ Do not overwrite source references. Public repository commits may include manife
 ## Review gate
 
 A derivative cannot be marked passed until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
+
+
+## Included command-line tools
+
+Install the pipeline dependencies:
+
+```sh
+python -m pip install -r requirements-art-pipeline.txt
+```
+
+Extract embedded miptex textures from a local WAD3 archive (read-only):
+
+```sh
+python -m tools.art_pipeline.wad3 /path/to/cstrike.wad --out work/source-textures --json work/reports/wad3-extraction.json
+```
+
+Compare an original texture with a newly authored derivative:
+
+```sh
+python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE
+```
+
+Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
+
+```sh
+python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
+```
+
+The WAD3 extractor currently handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. It reports unsupported entries instead of silently treating them as valid textures. External-texture references, compressed lumps, model extraction, and map/BSP inspection are not yet implemented.
