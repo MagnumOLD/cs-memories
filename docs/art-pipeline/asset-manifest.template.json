@@ -7,8 +7,12 @@
     "relative_path": "cstrike/example.wad::EXAMPLE_TEXTURE",
     "sha256": "REPLACE_WITH_64_HEX_SHA256",
     "format": "WAD texture",
-    "dimensions": [256, 256],
-    "rights_note": "Local development reference only; do not commit or redistribute the proprietary source file."
+    "dimensions": [
+      256,
+      256
+    ],
+    "rights_note": "Local development reference only; do not commit or redistribute the proprietary source file.",
+    "local_file": "local-source/EXAMPLE_TEXTURE.png"
   },
   "identity_landmarks": [
     {
@@ -27,16 +31,34 @@
   "derivative": {
     "relative_path": "assets/derived/dust2/wall/example/",
     "method": "Describe the non-destructive upscale/reconstruction and material-authoring steps.",
-    "maps": ["albedo", "normal", "roughness", "height"],
-    "coordinate_mapping": "Same UV layout as source; no coordinate remapping."
+    "maps": [
+      "albedo",
+      "normal",
+      "roughness",
+      "height"
+    ],
+    "coordinate_mapping": "Same UV layout as source; no coordinate remapping.",
+    "local_file": "derived/EXAMPLE_TEXTURE.png"
   },
   "validation": {
     "status": "not_started",
     "checks": [
-      { "name": "Landmark position comparison", "result": "pending" },
-      { "name": "Color/composition comparison", "result": "pending" },
-      { "name": "In-game scale and lighting review", "result": "pending" },
-      { "name": "Gameplay readability review", "result": "pending" }
+      {
+        "name": "Landmark position comparison",
+        "result": "pending"
+      },
+      {
+        "name": "Color/composition comparison",
+        "result": "pending"
+      },
+      {
+        "name": "In-game scale and lighting review",
+        "result": "pending"
+      },
+      {
+        "name": "Gameplay readability review",
+        "result": "pending"
+      }
     ]
   }
 }
