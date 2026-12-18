@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse, json, math, re, struct
 from collections import Counter
+import hashlib
 from pathlib import Path
 
 LUMP = struct.Struct("<ii")
@@ -227,7 +228,8 @@ def inspect_bsp(path: Path) -> dict:
         if entry["name"] is not None:
             entry["face_reference_count"] = usage.get(entry["name"], 0)
     return {
-        "source": path.name, "source_bytes": len(data), "bsp_version": 30, "texture_count": count,
+        "source": path.name, "source_bytes": len(data), "source_sha256": hashlib.sha256(data).hexdigest(),
+        "bsp_version": 30, "texture_count": count,
         "embedded_texture_count": sum(x["embedded"] for x in texture_entries),
         "external_texture_slots": sum(not x["embedded"] for x in texture_entries),
         "unresolved_external_face_references": unresolved,
@@ -241,6 +243,8 @@ def inspect_bsp(path: Path) -> dict:
         "textures": texture_entries,
         "geometry_summary": {
             "face_count": len(mappings),
+            "vertex_count": len(vertices),
+            "bsp_model_count": len(model_records),
             "total_face_area": round(sum(item["polygon_area"] for item in mappings), 6),
             "world_bounds_from_faces": world_bounds,
             "degenerate_face_indices": [item["face_index"] for item in mappings if item["polygon_area"] <= 1e-8],
