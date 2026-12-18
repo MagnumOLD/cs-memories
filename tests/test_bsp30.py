@@ -63,6 +63,18 @@ class BspTests(unittest.TestCase):
             self.assertEqual(mapping["vertices"][1]["uv_wrapped"], [0.0, 0.0])
             self.assertEqual(mapping["texture_mins_16"], [0, 0])
 
+    def test_rejects_non_finite_world_vertex(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "nan.bsp"
+            make_bsp(path)
+            data = bytearray(path.read_bytes())
+            header_size = 4 + LUMP_COUNT * 8
+            vertex_lump_offset = struct.unpack_from("<i", data, 4 + 3 * 8)[0]
+            struct.pack_into("<f", data, vertex_lump_offset, float("nan"))
+            path.write_bytes(data)
+            with self.assertRaisesRegex(Bsp30Error, "non-finite coordinates"):
+                inspect_bsp(path)
+
     def test_rejects_non_goldsrc_version(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad.bsp"
