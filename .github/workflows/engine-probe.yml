@@ -1,4 +1,5 @@
 name: Engine compatibility probe
+# Platform matrix is also the source run for the downstream Windows/Linux package workflows.
 
 on:
   workflow_dispatch:
