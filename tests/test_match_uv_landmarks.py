@@ -38,7 +38,7 @@ class UvLandmarkSurfaceMatchTests(unittest.TestCase):
         self.assertEqual(item["matched_face_indices"], [7])
         self.assertEqual(item["matched_face_count"], 1)
         self.assertEqual(item["tile_intersection_count"], 1)
-        self.assertEqual(item["matches"][0]["world_centroid"], [10.0, 20.0, 30.0])
+        self.assertEqual(item["matches"][0]["world_vertex_average"], [10.0, 20.0, 30.0])
 
     def test_matches_repeated_texture_tile_with_integer_uv_offset(self):
         bsp = {"face_texture_mappings": [face(12, coords=[
