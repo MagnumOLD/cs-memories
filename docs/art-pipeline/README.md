@@ -55,4 +55,12 @@ Validate a manifest and, when local_file values are supplied, verify local SHA-2
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
 ```
 
-The WAD3 extractor currently handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. It reports unsupported entries instead of silently treating them as valid textures. External-texture references, compressed lumps, model extraction, and map/BSP inspection are not yet implemented.
+The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their highest-resolution indexed image as PNG. Masked textures with names beginning with `{` retain palette-index transparency. Unsupported entries are reported rather than silently treated as valid textures.
+
+Inspect a local GoldSrc BSP v30 map to list embedded texture slots, count face references, and read the worldspawn WAD dependency list:
+
+```sh
+python -m tools.art_pipeline.bsp30 /path/to/de_dust2.bsp --json work/reports/de_dust2-bsp.json
+```
+
+The BSP inspector is read-only. External texture slots are reported as unresolved until the named WAD archives are scanned; model extraction, compressed WAD lumps, and full geometry/UV validation remain future work.
