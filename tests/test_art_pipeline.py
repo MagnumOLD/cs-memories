@@ -18,7 +18,7 @@ def make_miptex(name=b"TEST", width=8, height=8):
     palette = bytearray()
     for i in range(256):
         palette.extend((i, 255-i, i//2))
-    return MIPTEX_HEADER.pack(name.ljust(16, b"\\0"), width, height, mip0, mip1, mip2, mip3) + payload + struct.pack("<H", 256) + palette
+    return MIPTEX_HEADER.pack(name.ljust(16, b"\0"), width, height, mip0, mip1, mip2, mip3) + payload + struct.pack("<H", 256) + palette
 
 def make_wad(path):
     mip = make_miptex()
