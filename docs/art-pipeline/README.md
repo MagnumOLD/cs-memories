@@ -4,21 +4,13 @@ This directory defines the non-destructive asset workflow for Counter-Strike: Me
 
 ## Required per-asset record
 
-Use [asset-manifest.schema.json](asset-manifest.schema.json) to validate each asset manifest. Start from [asset-manifest.template.json](asset-manifest.template.json), replace every example value, and save one manifest beside the derivative's project metadata.
-
-The manifest records:
-- exact source provenance and SHA-256;
-- critical visual landmarks and their coordinate system;
-- derivative output and transformation method;
-- explicit validation checks and evidence.
-
-The template is illustrative only. Never copy its placeholder hash or example landmarks into a real asset record.
+Use [asset-manifest.schema.json](asset-manifest.schema.json) and [asset-manifest.template.json](asset-manifest.template.json) to record source provenance, SHA-256, critical landmarks, derivative methods, and validation evidence. Replace all template placeholders; never reuse its example hash or landmarks.
 
 ## Workspace separation
 
 Keep three distinct areas in the local production workspace:
 
-1. **Source reference** — read-only files from the user's lawful local installation. Never commit these proprietary files.
+1. **Source reference** — read-only files from the user's lawful local installation. Never commit proprietary source assets.
 2. **Working project** — editable source project, landmark annotations, UV correspondence, procedural settings, and review captures.
 3. **Derived output** — newly authored game-ready textures, models, materials, and other outputs.
 
@@ -26,7 +18,7 @@ Do not overwrite source references. Public repository commits may include manife
 
 ## Review gate
 
-A derivative cannot be marked passed until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
+A derivative cannot pass until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
 
 ## Included command-line tools
 
@@ -50,6 +42,11 @@ Inspect a GoldSrc studio model (MDL v10) and export embedded indexed textures:
 python -m tools.art_pipeline.mdl10 /path/to/v_model.mdl --out work/source-model-textures --json work/reports/v_model-mdl.json
 \`\`\`
 
+Inspect model bodyparts, meshes, triangle strips/fans, and per-corner texture coordinates:
+\`\`\`sh
+python -m tools.art_pipeline.mdl_geometry /path/to/v_model.mdl --json work/reports/v_model-geometry.json
+\`\`\`
+
 Compare an original texture with a newly authored derivative:
 \`\`\`sh
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE
@@ -64,6 +61,6 @@ The WAD3 extractor handles embedded, uncompressed miptex lumps and exports their
 
 The BSP inspector records face polygons, world-space vertex positions, texinfo-derived texture coordinates, normalized wrapped UVs, and 16-unit texture extents. It is read-only. External texture slots remain unresolved until the named WAD archives are scanned.
 
-The MDL inspector supports the GoldSrc studio model v10 header and embedded 8-bit indexed textures with a 256-color palette. Textures with a zero pixel-data offset are identified as external and are not fabricated or exported. Model geometry, bones, hitboxes, sequences, and external T.mdl pairing are not yet decoded.
+The MDL texture inspector supports embedded 8-bit indexed textures with a 256-color palette. The geometry inspector decodes bodypart/model/mesh tables and triangle strip/fan command streams, preserving each triangle corner's vertex index and texture pixel coordinates. Header counts for bones, hitboxes, and animation sequences are reported, but their full records, animation blending, attachments, and external T.mdl pairing are not yet decoded. Both tools are read-only.
 
 All tools preserve original source files. No proprietary game assets are stored in this public repository.
