@@ -6,12 +6,7 @@ on:
       engine_run_id:
         description: "Successful Engine compatibility probe run ID"
         required: false
-        default: "50385756753"
-        type: string
-      regamedll_run_id:
-        description: "Successful ReGameDLL compatibility probe run ID"
-        required: false
-        default: "50384399701"
+        default: ""
         type: string
   workflow_run:
     workflows: ["Engine compatibility probe"]
@@ -24,37 +19,23 @@ permissions:
 
 jobs:
   package-linux:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == 'f2003effa4f40b2933c34455617622c843997a3a')
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     name: Assemble and validate Xash3D + ReGameDLL (Linux x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Download Xash3D Linux x64 artifact
+      - name: Download combined Xash3D + ReGameDLL Linux x64 artifact
         uses: actions/download-artifact@v4
         with:
           name: xash3d-fwgs-linux-x64
           repository: ${{ github.repository }}
-          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.engine_run_id || '50385756753' }}
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.engine_run_id }}
           github-token: ${{ github.token }}
-          path: package/xash3d
+          path: package/runtime
 
-      - name: Download ReGameDLL Linux x64 artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: regamedll-cs-linux-x64-xash
-          repository: ${{ github.repository }}
-          run-id: ${{ inputs.regamedll_run_id || '50384399701' }}
-          github-token: ${{ github.token }}
-          path: package/game
-
-      - name: Assemble runtime directory
+      - name: Add compatibility notice
         shell: bash
         run: |
-          set -euo pipefail
-          test -f package/game/cstrike/dlls/cs_amd64.so
-          mkdir -p package/runtime/cstrike/dlls
-          cp -a package/xash3d/. package/runtime/
-          cp package/game/cstrike/dlls/cs_amd64.so package/runtime/cstrike/dlls/
           cat > package/runtime/COMPATIBILITY-README.txt <<'EOF'
           Counter-Strike: Memories — Linux x64 compatibility probe
 
