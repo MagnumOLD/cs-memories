@@ -12,7 +12,7 @@ class Wad3Error(ValueError):
     pass
 
 def _safe_name(raw: bytes) -> str:
-    name = raw.split(b"\\0", 1)[0].decode("ascii", errors="replace").strip()
+    name = raw.split(b"\0", 1)[0].decode("ascii", errors="replace").strip()
     name = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
     return name or "unnamed"
 
@@ -102,7 +102,7 @@ def main() -> int:
     print(rendered)
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(rendered + "\\n", encoding="utf-8")
+        args.json.write_text(rendered + "\n", encoding="utf-8")
     return 0
 
 if __name__ == "__main__":
