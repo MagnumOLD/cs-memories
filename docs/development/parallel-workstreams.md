@@ -35,6 +35,7 @@
 - approved baseline gameplay invariant manifest и automated BSP gameplay audit;
 - каталог текстур с dimensions, hashes, image metrics и источниками;
 - отчёт по 28 cs_dust texture entries и визуально отмеченным graffiti/door/window/crate variants;
+- normalized UV landmark manifests для общего красного graffiti и отдельных меток SandRoadTgtA/SandRoadTgtB;
 - набор манифестов для первых выбранных материалов;
 - визуальные сравнения без потери исходных landmarks.
 
