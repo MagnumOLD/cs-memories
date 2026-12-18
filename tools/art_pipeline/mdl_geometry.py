@@ -1,6 +1,6 @@
 """Read-only GoldSrc MDL v10 geometry and mesh UV inspector."""
 from __future__ import annotations
-import argparse, json, struct
+import argparse, json, math, struct
 from pathlib import Path
 
 HEADER_SIZE = 244
@@ -25,7 +25,7 @@ def _range(data: bytes, offset: int, size: int, label: str, limit: int):
 def _name(raw: bytes) -> str:
     return raw.split(b"\0", 1)[0].decode("latin-1", errors="replace")
 
-def _triangles(data: bytes, offset: int, limit: int, vertex_count: int, label: str):
+def _triangles(data: bytes, offset: int, limit: int, vertex_count: int, normal_count: int, label: str):
     triangles, commands, cursor = [], [], offset
     while True:
         _range(data, cursor, 2, f"{label} triangle command", limit)
@@ -42,6 +42,8 @@ def _triangles(data: bytes, offset: int, limit: int, vertex_count: int, label: s
             vertex_index, normal_index, s, t = struct.unpack_from("<4h", data, cursor + i * 8)
             if vertex_index < 0 or vertex_index >= vertex_count:
                 raise MdlGeometryError(f"{label} references vertex {vertex_index} outside 0..{vertex_count - 1}")
+            if normal_index < 0 or normal_index >= normal_count:
+                raise MdlGeometryError(f"{label} references normal {normal_index} outside 0..{normal_count - 1}")
             vertices.append({"vertex_index": vertex_index, "normal_index": normal_index, "s": s, "t": t})
         cursor += raw_size
         commands.append({"primitive": "strip" if count > 0 else "fan", "vertex_count": abs(count)})
@@ -133,6 +135,10 @@ def inspect_mdl_geometry(path: Path) -> dict:
             })
             if v[5] < 0 or v[7] < 0 or v[8] < 0 or v[23] < 0:
                 raise MdlGeometryError(f"Sequence {_name(v[0])!r} has a negative count")
+            if not math.isfinite(v[1]) or v[1] < 0:
+                raise MdlGeometryError(f"Sequence {_name(v[0])!r} has an invalid frame rate")
+            if not all(math.isfinite(value) for value in (*v[12:15], *v[17:23], *v[27:31])):
+                raise MdlGeometryError(f"Sequence {_name(v[0])!r} contains non-finite animation metadata")
             if v[17] > v[20] or v[18] > v[21] or v[19] > v[22]:
                 raise MdlGeometryError(f"Sequence {_name(v[0])!r} has inverted bounds")
 
@@ -143,8 +149,11 @@ def inspect_mdl_geometry(path: Path) -> dict:
             v = STUDIO_ATTACHMENT.unpack_from(data, attachment_index + i * STUDIO_ATTACHMENT.size)
             if v[2] < 0 or v[2] >= num_bones:
                 raise MdlGeometryError(f"Attachment {_name(v[0])!r} references invalid bone index {v[2]}")
+            if not all(math.isfinite(value) for value in v[3:15]):
+                raise MdlGeometryError(f"Attachment {_name(v[0])!r} contains non-finite transform values")
             attachments.append({"attachment_index": i, "name": _name(v[0]), "type": v[1],
-                                "bone_index": v[2], "origin": list(v[3:6]),
+                                "bone_index": v[2], "bone_name": bones[v[2]]["name"],
+                                "origin": list(v[3:6]),
                                 "vectors": [list(v[6:9]), list(v[9:12]), list(v[12:15])]})
 
     if num_bodyparts and (bodypart_index < HEADER_SIZE or bodypart_index + num_bodyparts * BODY_PART.size > declared):
@@ -172,6 +181,8 @@ def inspect_mdl_geometry(path: Path) -> dict:
                 _range(data, vertex_offset, vertex_count * 12, f"Model {model_name} vertex array", declared)
                 _range(data, vertex_info_offset, vertex_count, f"Model {model_name} vertex-bone array", declared)
                 vertices = [list(struct.unpack_from("<3f", data, vertex_offset + i * 12)) for i in range(vertex_count)]
+                if any(not all(math.isfinite(component) for component in point) for point in vertices):
+                    raise MdlGeometryError(f"Model {model_name!r} contains a non-finite vertex coordinate")
                 vertex_bones = list(data[vertex_info_offset:vertex_info_offset + vertex_count])
                 if num_bones and any(b >= num_bones for b in vertex_bones):
                     raise MdlGeometryError(f"Model {model_name!r} references an invalid vertex bone")
@@ -185,7 +196,7 @@ def inspect_mdl_geometry(path: Path) -> dict:
                 if num_tris < 0 or num_tris > MAX_TRIANGLES:
                     raise MdlGeometryError(f"Model {model_name} mesh {mesh_i} has invalid triangle count")
                 commands, triangles, command_bytes = _triangles(
-                    data, tri_offset, declared, vertex_count, f"Model {model_name} mesh {mesh_i}")
+                    data, tri_offset, declared, vertex_count, normal_count, f"Model {model_name} mesh {mesh_i}")
                 if num_tris and len(triangles) != num_tris:
                     raise MdlGeometryError(
                         f"Model {model_name} mesh {mesh_i}: header says {num_tris} triangles, commands decode {len(triangles)}")
