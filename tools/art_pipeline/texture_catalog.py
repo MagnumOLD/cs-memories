@@ -108,10 +108,14 @@ def build_texture_catalog(report_paths: list[Path], extraction_root: Path,
                 **metrics,
             })
 
-    exact: dict[str, list[str]] = defaultdict(list)
+    exact_files: dict[str, list[str]] = defaultdict(list)
+    exact_pixels: dict[str, list[str]] = defaultdict(list)
     for record in records:
-        exact[record["pixel_sha256"]].append(f"{record['source']}::{record['name']}")
-    exact_groups = [sorted(names) for names in exact.values() if len(names) > 1]
+        identity = f"{record['source']}::{record['name']}"
+        exact_files[record["source_sha256"]].append(identity)
+        exact_pixels[record["pixel_sha256"]].append(identity)
+    exact_file_groups = [sorted(names) for names in exact_files.values() if len(names) > 1]
+    exact_pixel_groups = [sorted(names) for names in exact_pixels.values() if len(names) > 1]
 
     near_candidates = []
     for i, left in enumerate(records):
@@ -138,7 +142,8 @@ def build_texture_catalog(report_paths: list[Path], extraction_root: Path,
         "analysis": "metadata_and_perceptual_candidates_only_not_semantic_equivalence",
         "texture_count": len(records),
         "source_wads": sorted({record["source"] for record in records}),
-        "exact_pixel_duplicate_groups": exact_groups,
+        "exact_file_duplicate_groups": exact_file_groups,
+        "exact_pixel_duplicate_groups": exact_pixel_groups,
         "near_duplicate_candidates": near_candidates,
         "textures": records,
         "limitations": [
@@ -165,8 +170,8 @@ def main() -> int:
     args.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({
         key: result[key] for key in (
-            "texture_count", "source_wads", "exact_pixel_duplicate_groups",
-            "near_duplicate_candidates"
+            "texture_count", "source_wads", "exact_file_duplicate_groups",
+            "exact_pixel_duplicate_groups", "near_duplicate_candidates"
         )
     }, indent=2, ensure_ascii=False))
     return 0
