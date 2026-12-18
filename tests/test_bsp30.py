@@ -2,7 +2,7 @@ import struct, tempfile, unittest
 from pathlib import Path
 from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINFO, FACE
 
-def make_bsp(path, entity_blob=None):
+def make_bsp(path, entity_blob=None, model_blob=None):
     lumps = [b""] * LUMP_COUNT
     lumps[0] = entity_blob or b'{\n"classname" "worldspawn"\n"wad" "halflife.wad;cstrike.wad"\n}\0'
     embedded_offset = 12
@@ -30,6 +30,7 @@ def make_bsp(path, entity_blob=None):
     lumps[7] = FACE.pack(0, 0, 0, 3, 0, bytes(4), -1)
     lumps[12] = struct.pack("<6H", 0,1, 1,2, 2,0)
     lumps[13] = struct.pack("<3i", 0,1,2)
+    lumps[14] = model_blob or b""
     header_size = 4 + LUMP_COUNT * 8
     offset, directory, payload = header_size, [], bytearray()
     for lump in lumps:
@@ -81,6 +82,18 @@ class BspTests(unittest.TestCase):
             self.assertEqual(summary["class_counts"]["info_player_start"], 1)
             self.assertEqual(len(summary["player_spawns"]), 2)
             self.assertEqual(summary["bomb_targets"][0]["origin"], [500.0, 600.0, 0.0])
+
+    def test_resolves_bombsite_and_buyzone_brush_model_bounds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "brush-entities.bsp"
+            entities = (b'{ "classname" "worldspawn" }'
+                        b'{ "classname" "func_bomb_target" "model" "*0" }'
+                        b'{ "classname" "func_buyzone" "model" "*0" }\\0')
+            model = struct.pack("<9f7i", -64,-32,0, 64,32,96, 0,0,0, 0,0,0,0, 0,0,1)
+            make_bsp(path, entities, model)
+            summary = inspect_bsp(path)["entity_summary"]
+            self.assertEqual(summary["bomb_targets"][0]["brush_model"]["bounds_min"], [-64.0,-32.0,0.0])
+            self.assertEqual(summary["buy_zones"][0]["brush_model"]["bounds_max"], [64.0,32.0,96.0])
 
     def test_rejects_non_finite_world_vertex(self):
         with tempfile.TemporaryDirectory() as temp:
