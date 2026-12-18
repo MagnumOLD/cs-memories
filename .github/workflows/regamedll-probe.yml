@@ -39,27 +39,29 @@ jobs:
         shell: pwsh
         working-directory: third_party/ReGameDLL_CS
         run: |
-          $solutionDir = "$(Get-Location)\\msvc\\"
+          $solutionDir = (Join-Path (Get-Location) "msvc") + [System.IO.Path]::DirectorySeparatorChar
           msbuild regamedll/msvc/ReGameDLL.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:PlatformToolset=v143 -p:SolutionDir="$solutionDir" /t:Clean,Build /p:XPDeprecationWarning=false
           if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release project build failed" }
-          $dll = Get-ChildItem -Path . -Filter mp.dll -File -Recurse | Where-Object { $_.FullName -notmatch "\\\\(dep|third_party)\\\\" } | Select-Object -First 1
-          if ($null -eq $dll) { throw "Expected mp.dll was not produced by the GameDLL project" }
-          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls" | Out-Null
-          Copy-Item $dll.FullName "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll"
-          Write-Host "Staged GameDLL from $($dll.FullName)"
+          $dll = Join-Path (Get-Location) "msvc/Release/mp.dll"
+          if (!(Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Expected build output not found: $dll" }
+          $destination = Join-Path $env:GITHUB_WORKSPACE "artifacts/regamedll-win32/cstrike/dlls"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Copy-Item -LiteralPath $dll -Destination (Join-Path $destination "mp.dll") -Force
+          Write-Host "Staged GameDLL from $dll"
 
       - name: Verify Windows DLL architecture
         shell: pwsh
         run: |
-          $dllPath = "$env:GITHUB_WORKSPACE\\artifacts\\regamedll-win32\\cstrike\\dlls\\mp.dll"
+          $dllPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/regamedll-win32/cstrike/dlls/mp.dll"
           $stream = [System.IO.File]::OpenRead($dllPath)
           try {
+            if ($stream.Length -lt 64) { throw "mp.dll is too small to contain a valid PE header" }
             $reader = [System.IO.BinaryReader]::new($stream)
             $stream.Position = 0x3C
             $peOffset = $reader.ReadInt32()
+            if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE header offset: $peOffset" }
             $stream.Position = $peOffset
-            $signature = $reader.ReadUInt32()
-            if ($signature -ne 0x00004550) { throw "Invalid PE signature in mp.dll" }
+            if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature in mp.dll" }
             $machine = $reader.ReadUInt16()
             Write-Host ("PE machine: 0x{0:X4}" -f $machine)
             if ($machine -ne 0x014C) { throw ("Expected x86 PE machine 0x014C, got 0x{0:X4}" -f $machine) }
