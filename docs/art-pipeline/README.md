@@ -16,6 +16,10 @@ Keep three distinct areas in the local production workspace:
 
 Do not overwrite source references. Public repository commits may include manifests, scripts, authored project files, and original work created for this project, but must not contain proprietary source assets unless redistribution rights are explicitly established.
 
+## Geometry modernization
+
+The mandatory rules for controlled polygon increases, silhouette preservation, unchanged world scale and proportions, render/collision mesh separation, and measurable geometric validation are defined in [the original-fidelity standard](original-fidelity-standard.md#7-модернизация-геометрии-и-увеличение-плотности-полигонов). More polygons are a means to remove visible legacy geometry limitations, not a target by themselves. Every derivative must retain the original object's dimensions, proportions, placement, identity landmarks, and gameplay behavior.
+
 ## Review gate
 
 A derivative cannot pass until critical landmarks are accounted for, visual comparison evidence exists, and the asset has been checked in its actual game context. A more realistic result that relocates or removes an original identifying detail fails review.
