@@ -1,0 +1,121 @@
+name: Dust2 approved BSP acquisition and source audit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/dust2-bsp-acquisition.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  acquire-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Download previously verified WAD acquisition artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dust2-wad-acquisition
+          repository: ${{ github.repository }}
+          run-id: 50403179530
+          github-token: ${{ github.token }}
+          path: work/dust2-wads
+
+      - name: Acquire the approved Dust2 BSP by exact SHA-256
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p work/dust2-bsp/input work/dust2-bsp/reports
+          target="work/dust2-bsp/input/de_dust2.bsp"
+          expected="15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286"
+          urls=(
+            "https://downloads.sourceforge.net/project/nordicspirit/de_dust2.bsp"
+            "https://sourceforge.net/projects/nordicspirit/files/de_dust2.bsp/download"
+          )
+          downloaded=0
+          for url in "${urls[@]}"; do
+            echo "Trying exact-hash Dust2 source: $url"
+            if curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
+              --connect-timeout 20 --max-time 180 --user-agent "Counter-Strike-Memories-Asset-Audit/1.0" \
+              --output "$target" "$url"; then
+              actual="$(sha256sum "$target" | awk '{print $1}')"
+              size="$(stat -c '%s' "$target")"
+              echo "Downloaded size=$size sha256=$actual"
+              if [[ "$actual" == "$expected" && "$size" == "2057288" ]]; then
+                downloaded=1
+                break
+              fi
+              echo "Source did not match approved bytes; trying next mirror." >&2
+              rm -f "$target"
+            fi
+          done
+          if [[ "$downloaded" -ne 1 ]]; then
+            echo "Could not acquire the exact approved Dust2 BSP bytes." >&2
+            exit 1
+          fi
+          {
+            echo "source_url_verified_by_sha256=true"
+            echo "source_sha256=$expected"
+            echo "source_bytes=2057288"
+          } | tee work/dust2-bsp/reports/source-provenance.txt
+
+      - name: Install asset pipeline dependencies
+        run: python -m pip install -r requirements-art-pipeline.txt
+
+      - name: Inspect approved BSP and run map-specific audits
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          reports="work/dust2-bsp/reports"
+          python -m tools.art_pipeline.bsp30 work/dust2-bsp/input/de_dust2.bsp \
+            --json "$reports/de_dust2-original.json"
+
+          set +e
+          python -m tools.art_pipeline.audit_wad_catalog \
+            "$reports/de_dust2-original.json" \
+            work/dust2-wads/reports/halflife.json \
+            work/dust2-wads/reports/decals.json \
+            work/dust2-wads/reports/cs_dust.json \
+            --json "$reports/de_dust2-wad-audit.json"
+          wad_status=$?
+
+          python -m tools.art_pipeline.audit_bsp_gameplay \
+            "$reports/de_dust2-original.json" "$reports/de_dust2-original.json" \
+            --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \
+            --json "$reports/de_dust2-baseline-self-audit.json"
+          gameplay_status=$?
+
+          python -m tools.art_pipeline.texture_catalog \
+            --root work/dust2-wads/extracted \
+            --report work/dust2-wads/reports/halflife.json \
+            --report work/dust2-wads/reports/decals.json \
+            --report work/dust2-wads/reports/cs_dust.json \
+            --max-hamming 4 --out "$reports/dust2-texture-catalog.json"
+          catalog_status=$?
+          set -e
+
+          {
+            echo "wad_audit_exit=$wad_status"
+            echo "baseline_gameplay_self_audit_exit=$gameplay_status"
+            echo "texture_catalog_exit=$catalog_status"
+          } | tee "$reports/audit-exit-status.txt"
+
+          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 ]]; then
+            echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
+            exit 1
+          fi
+
+      - name: Upload source audit reports only (never the BSP or WAD binaries)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dust2-approved-bsp-source-audit
+          path: work/dust2-bsp/reports/
+          if-no-files-found: warn
+          retention-days: 14
