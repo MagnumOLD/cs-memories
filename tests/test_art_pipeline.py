@@ -5,13 +5,13 @@ from PIL import Image
 from tools.art_pipeline.wad3 import WAD_HEADER, LUMP_HEADER, MIPTEX_HEADER, decode_miptex, extract_wad3, read_wad3
 from tools.art_pipeline.compare_images import compare
 
-def make_miptex(name=b"TEST", width=8, height=8):
+def make_miptex(name=b"TEST", width=8, height=8, pixel_index=1):
     mip0 = MIPTEX_HEADER.size
     mip1 = mip0 + width * height
     mip2 = mip1 + (width // 2) * (height // 2)
     mip3 = mip2 + (width // 4) * (height // 4)
     palette_pos = mip3 + (width // 8) * (height // 8)
-    payload = bytes([1] * (width * height))
+    payload = bytes([pixel_index] * (width * height))
     payload += bytes([1] * ((width // 2) * (height // 2)))
     payload += bytes([1] * ((width // 4) * (height // 4)))
     payload += bytes([1] * ((width // 8) * (height // 8)))
@@ -43,6 +43,18 @@ class WadTests(unittest.TestCase):
             self.assertEqual(report["exported_count"], 1)
             self.assertEqual(wad.read_bytes(), before)
             self.assertEqual(Image.open(root / "out" / "0000_TEST.png").size, (8, 8))
+
+    def test_masked_texture_keeps_palette_transparency(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mip = make_miptex(name=b"{MASK}", pixel_index=255)
+            directory = WAD_HEADER.size + len(mip)
+            lump = LUMP_HEADER.pack(WAD_HEADER.size, len(mip), len(mip), 0x43, 0, 0, b"{MASK}")
+            wad = root / "masked.wad"
+            wad.write_bytes(WAD_HEADER.pack(b"WAD3", 1, directory) + mip + lump)
+            extract_wad3(wad, root / "out")
+            image = Image.open(root / "out" / "0000_{MASK}.png")
+            self.assertEqual(image.info.get("transparency"), 255)
 
     def test_reject_bad_signature(self):
         with tempfile.TemporaryDirectory() as temp:
