@@ -84,6 +84,26 @@ jobs:
         working-directory: engine/xash3d-fwgs
         run: waf.bat install --destdir=../../artifacts/xash3d-windows-x64
 
+      - name: Smoke-test installed Windows x64 client startup
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:GITHUB_WORKSPACE "artifacts/xash3d-windows-x64"
+          $exe = Join-Path $root "xash3d.exe"
+          if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed x64 client executable is missing" }
+          $env:PATH = "$root;$env:GITHUB_WORKSPACE/engine/xash3d-fwgs/SDL2_VC/lib/x64;$env:PATH"
+          $stdout = Join-Path $env:RUNNER_TEMP "xash3d-win64-help.stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "xash3d-win64-help.stderr.txt"
+          $process = Start-Process -FilePath $exe -ArgumentList @("-help") -WorkingDirectory $root -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (!$process.WaitForExit(20000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "xash3d.exe -help did not exit within 20 seconds"
+          }
+          $process.Refresh()
+          $help = (Get-Content $stdout -Raw -ErrorAction SilentlyContinue) + (Get-Content $stderr -Raw -ErrorAction SilentlyContinue)
+          if ($process.ExitCode -ne 0) { throw "xash3d.exe -help exited with code $($process.ExitCode): $help" }
+          if ($help -notmatch "(?i)xash|usage|command line|options") { throw "Client did not emit recognizable help output: $help" }
+          Write-Host "Windows x64 client starts and exits cleanly through its documented -help path."
+
       - name: Upload engine build
         uses: actions/upload-artifact@v4
         with:
@@ -236,6 +256,26 @@ jobs:
             }
           }
 
+      - name: Smoke-test installed Windows Win32 client startup
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:GITHUB_WORKSPACE "artifacts/xash3d-windows-win32"
+          $exe = Join-Path $root "xash3d.exe"
+          if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed Win32 client executable is missing" }
+          $env:PATH = "$root;$env:GITHUB_WORKSPACE/engine/xash3d-fwgs/SDL2_VC/lib/x86;$env:PATH"
+          $stdout = Join-Path $env:RUNNER_TEMP "xash3d-win32-help.stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "xash3d-win32-help.stderr.txt"
+          $process = Start-Process -FilePath $exe -ArgumentList @("-help") -WorkingDirectory $root -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (!$process.WaitForExit(20000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "xash3d.exe -help did not exit within 20 seconds"
+          }
+          $process.Refresh()
+          $help = (Get-Content $stdout -Raw -ErrorAction SilentlyContinue) + (Get-Content $stderr -Raw -ErrorAction SilentlyContinue)
+          if ($process.ExitCode -ne 0) { throw "xash3d.exe -help exited with code $($process.ExitCode): $help" }
+          if ($help -notmatch "(?i)xash|usage|command line|options") { throw "Client did not emit recognizable help output: $help" }
+          Write-Host "Windows Win32 client starts and exits cleanly through its documented -help path."
+
       - name: Upload Win32 engine build
         uses: actions/upload-artifact@v4
         with:
@@ -333,6 +373,24 @@ jobs:
             fi
           done < <(find artifacts/xash3d-linux-x64 -type f -print0)
           test "$count" -gt 0
+
+      - name: Smoke-test installed Linux x64 client startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/artifacts/xash3d-linux-x64"
+          test -x "$root/xash3d"
+          set +e
+          (cd "$root" && timeout 20s ./xash3d -help) > "$RUNNER_TEMP/xash3d-linux-help.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/xash3d-linux-help.log"
+          if [ "$status" -ne 0 ]; then
+            echo "xash3d -help exited with status $status" >&2
+            exit 1
+          fi
+          grep -Eiq 'xash|usage|command line|options' "$RUNNER_TEMP/xash3d-linux-help.log"
+          echo "Linux x64 client starts and exits cleanly through its documented -help path."
 
       - name: Upload Linux x64 engine build
         uses: actions/upload-artifact@v4
