@@ -54,7 +54,7 @@ class MdlGeometryTests(unittest.TestCase):
             data = bytearray(path.read_bytes())
             sequence_offset = len(data)
             descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
-                b"idle".ljust(32, b"\\0"), 30.0,
+                b"idle".ljust(32, b"\0"), 30.0,
                 1, 2, 3, 0, 0, 40, 0, 0, 0, 0,
                 0.0, 0.0, 0.0, 0, 0,
                 -1.0, -2.0, -3.0, 1.0, 2.0, 3.0,
