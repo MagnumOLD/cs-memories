@@ -36,7 +36,13 @@ The 28-texture contact sheet and full-resolution inspection show several familie
 | `SandRoadTgt` / `SandRoadTgtB` | 3 | Separate red graffiti/target-mark variants. |
 | `SandRoadTgt` / `SandRoadTgtA` | 4 | Separate red graffiti/target-mark variants. |
 
-The window/wall family `SandWllWndw`, `SandWllWndw2`, and `SandWllWndw3` also contains different graffiti and wear patterns. They are not collapsed by the catalog because similarity search is deliberately conservative.\n\n### Red target graffiti landmark bounds\n\nFor the three 256×256 target textures, the shared main red graffiti was measured at normalized image UV `[0.25, 0.31640625, 0.6328125, 0.765625]`. The extra upper mark in `SandRoadTgtA` occupies `[0.375, 0.22265625, 0.53125, 0.3671875]`; the extra lower mark in `SandRoadTgtB` occupies `[0.4296875, 0.63671875, 0.5859375, 0.79296875]`.\n\nThese boxes are stored as directly consumable positional landmark manifests: [SandRoadTgt](landmarks/de_dust2/SandRoadTgt.json), [SandRoadTgtA](landmarks/de_dust2/SandRoadTgtA.json), and [SandRoadTgtB](landmarks/de_dust2/SandRoadTgtB.json). The comparison gate allows at most 1% normalized center displacement and requires at least 0.85 bounding-box IoU. This checks placement, not semantic recognition or pixel-perfect paint shape; final visual review remains mandatory.
+The window/wall family `SandWllWndw`, `SandWllWndw2`, and `SandWllWndw3` also contains different graffiti and wear patterns. They are not collapsed by the catalog because similarity search is deliberately conservative.
+
+### Red target graffiti landmark bounds
+
+For the three 256×256 target textures, the shared main red graffiti was measured at normalized image UV `[0.25, 0.31640625, 0.6328125, 0.765625]`. The extra upper mark in `SandRoadTgtA` occupies `[0.375, 0.22265625, 0.53125, 0.3671875]`; the extra lower mark in `SandRoadTgtB` occupies `[0.4296875, 0.63671875, 0.5859375, 0.79296875]`.
+
+These boxes are stored as directly consumable positional landmark manifests: [SandRoadTgt](landmarks/de_dust2/SandRoadTgt.json), [SandRoadTgtA](landmarks/de_dust2/SandRoadTgtA.json), and [SandRoadTgtB](landmarks/de_dust2/SandRoadTgtB.json). The comparison gate allows at most 1% normalized center displacement and requires at least 0.85 bounding-box IoU. This checks placement, not semantic recognition or pixel-perfect paint shape; final visual review remains mandatory.
 
 All 28 extracted Dust-specific PNGs have unique pixel content. None has non-opaque pixels in the extracted image. This is specific to this WAD and does not imply that decals or other game texture archives lack alpha masks.
 
