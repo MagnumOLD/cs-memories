@@ -139,6 +139,7 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
                             "intersection_uv_area": intersection_area,
                             "face_uv_area": face_uv_area,
                             "overlap_fraction": intersection_area / face_uv_area,
+                            "landmark_coverage": intersection_area / ((u1 - u0) * (v1 - v0)),
                             "world_centroid": face.get("polygon_vertex_average"),
                             "world_bounds": _face_world_bounds(face),
                         })
