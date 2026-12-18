@@ -74,7 +74,7 @@
 
 Результаты:
 - landmark manifests;
-- BSP UV face matcher: для каждого landmark выдаёт face indices, repeat-tile offsets, UV overlap/coverage и world bounds;
+- BSP UV face matcher: для каждого landmark выдаёт face indices, repeat-tile offsets, UV overlap/coverage и world bounds; в approved Dust2 3 graffiti/chalk regions привязаны к 2 BSP faces, 2 region принадлежат unused slot, 7 — WAD-only assets;
 - сравнительные изображения и отчёты;
 - критерии приёмки материалов и моделей;
 - перечень отклонений, требующих исправления.
