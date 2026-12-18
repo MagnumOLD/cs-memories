@@ -112,9 +112,10 @@ def _bounds_comparison(source: dict, derivative: dict, absolute: float, relative
         absolute + relative * max(abs(dimensions_source[i]), abs(dimensions_derivative[i]))
         for i in range(3)
     ]
-    passed = all(
-        abs(source[edge][axis] - derivative[edge][axis]) <= axis_tolerances[axis]
-        for edge in ("min", "max") for axis in range(3)
+    passed = (
+        all(abs(source[edge][axis] - derivative[edge][axis]) <= axis_tolerances[axis]
+            for edge in ("min", "max") for axis in range(3))
+        and all(abs(dimension_delta[axis]) <= axis_tolerances[axis] for axis in range(3))
     )
     ratios = [
         (dimensions_derivative[i] / dimensions_source[i]) if dimensions_source[i] else None
