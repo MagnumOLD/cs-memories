@@ -7,7 +7,7 @@ This document separates technical provenance from permission to use, modify, and
 | Asset group | Technical source identified | Permission status | Production decision |
 |---|---|---|---|
 | Counter-Strike retail maps and shared assets (Dust2, Inferno, WADs, MDLs) | Valve Steam app 10 / depot 11; SteamDB provides an inventory reference | No project-specific written permission established | Do not import into public Git, publish derivatives, or treat depot visibility as a license. Keep format tooling and independently authored work moving. |
-| Tuscan (CS 1.6 release) | GameBanana page credits Colin "Brute" Volrath and lists a downloadable release | The page reports CC BY-NC-ND 4.0 | Do not adapt, remix, or publish a derivative under that license. Obtain separate written permission from the rights holder or find a release with terms that explicitly allow derivatives. |
+| Tuscan (CS 1.6 release) | GameBanana page credits Colin "Brute" Volrath and lists a downloadable release | The page reports CC BY-NC-ND 4.0 | Do not share or distribute adapted material under that license. Obtain separate written permission for the project's intended release, or find a release with terms that explicitly allow sharing derivatives. |
 | Tuscan (CS:S release) | Separate GameBanana page | Also reports CC BY-NC-ND 4.0 | Do not assume permission for the 1.6 release; assess each version independently. |
 | Unverified mirrors / repacks | Various third-party sites | Provenance and redistribution authority unknown | Reject as trusted production sources. |
 
@@ -34,7 +34,7 @@ Official references:
 
 ## Tuscan: version-specific rights
 
-The GameBanana Counter-Strike 1.6 page identifies Colin "Brute" Volrath as the original author and displays a CC BY-NC-ND 4.0 license. The separate Counter-Strike: Source page also displays CC BY-NC-ND 4.0. The "ND" condition does not permit distributing adapted material under that license. Non-commercial intent does not remove the no-derivatives condition.
+The GameBanana Counter-Strike 1.6 page identifies Colin "Brute" Volrath as the original author and displays a CC BY-NC-ND 4.0 license. The separate Counter-Strike: Source page also displays CC BY-NC-ND 4.0. The "ND" condition does not permit sharing adapted material under that license. It does not prohibit making a private adaptation that is not shared, but it blocks distributing the upgraded map under that license. Non-commercial intent does not remove that restriction.
 
 References:
 - CS 1.6 release page and displayed license: https://gamebanana.com/mods/85281
@@ -43,7 +43,7 @@ References:
 
 The interview is a historical attribution/contact lead, not proof that the old personal websites are still active or that Colin controls every component of every release. The rights holder for each component/version still needs confirmation.
 
-Required before using Tuscan as a source for an upgraded map:
+Required before including an upgraded Tuscan in any project build shared with others:
 1. Identify the exact release/version and the actual rights holder(s) for its map geometry, textures, sounds, and any third-party components.
 2. Obtain written permission that expressly allows modification and the intended private/public distribution of derivatives, or locate a different version with an explicit derivative-friendly license.
 3. Confirm whether the author controls the map geometry and each included texture, sound, and other third-party component; request permission from all relevant rights holders.
