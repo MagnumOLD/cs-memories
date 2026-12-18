@@ -73,6 +73,11 @@ jobs:
         working-directory: engine/xash3d-fwgs
         run: waf.bat build
 
+      - name: Run Xash3D engine tests
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat --alltests
+
       - name: Install build into isolated staging directory
         shell: cmd
         working-directory: engine/xash3d-fwgs
@@ -264,7 +269,7 @@ jobs:
       - name: Install Linux x64 build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential python3 libsdl2-dev libfreetype6-dev libopus-dev libbz2-dev libvorbis-dev libopusfile-dev libogg-dev
+          sudo apt-get install -y build-essential cmake python3 libsdl2-dev libfreetype6-dev libopus-dev libbz2-dev libvorbis-dev libopusfile-dev libogg-dev
 
       - name: Configure Xash3D FWGS for Linux x64
         working-directory: engine/xash3d-fwgs
@@ -274,6 +279,36 @@ jobs:
         working-directory: engine/xash3d-fwgs
         run: ./waf build -j2
 
+      - name: Run Xash3D engine tests
+        working-directory: engine/xash3d-fwgs
+        run: ./waf --alltests
+
+      - name: Checkout ReGameDLL_CS
+        uses: actions/checkout@v4
+        with:
+          repository: rehlds/ReGameDLL_CS
+          ref: 5.30.0.814
+          path: third_party/ReGameDLL_CS
+          submodules: false
+          fetch-depth: 1
+
+      - name: Checkout pinned CSSDK submodule
+        uses: actions/checkout@v4
+        with:
+          repository: s1lentq/CSSDK
+          ref: a09ee092843489fa95a8c002a44860427812094c
+          path: third_party/ReGameDLL_CS/regamedll/extra/cssdk
+          fetch-depth: 1
+
+      - name: Build matching Linux x64 Counter-Strike GameDLL
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          cmake -S . -B build -DXASH_COMPAT=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          test -f build/regamedll/cs_amd64.so
+          readelf -h build/regamedll/cs_amd64.so | grep -E 'Class:.*ELF64|Machine:.*X86-64'
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/xash3d-linux-x64/cstrike/dlls"
+          cp build/regamedll/cs_amd64.so "$GITHUB_WORKSPACE/artifacts/xash3d-linux-x64/cstrike/dlls/"
       - name: Install build into isolated staging directory
         working-directory: engine/xash3d-fwgs
         run: ./waf install --destdir=../../artifacts/xash3d-linux-x64
