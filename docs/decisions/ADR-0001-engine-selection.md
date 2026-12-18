@@ -203,3 +203,16 @@ This addendum supersedes the earlier pending-status notes above for the Windows 
 The Windows x86 pair is now build- and package-validated. It is **not yet runtime-validated**: Xash3D has not yet been observed loading this GameDLL, and no Counter-Strike match has been started. The engine selection therefore remains provisional.
 
 A Linux x64 Xash3D build job has now been added alongside the Windows jobs so it can be paired with the already successful Linux x64 ReGameDLL artifact. Its result is pending at the time of this addendum.
+
+
+## Дополнительный результат: Windows Win32 engine + GameDLL (2026-12-18)
+
+Два независимых workflow завершились успешно:
+- Xash3D Windows x64 и Win32: https://github.com/MagnumOLD/cs-memories/actions/runs/50384088619 — оба job success; Win32 job проверяет архитектуру каждого установленного EXE/DLL.
+- ReGameDLL_CS Windows Win32 и Linux x64: https://github.com/MagnumOLD/cs-memories/actions/runs/50384399701 — оба job success; Windows проверяет PE32, x86 machine и обязательные GoldSrc exports GiveFnptrsToDll, GetEntityAPI, GetNewDLLFunctions.
+
+Скачанные артефакты проверены повторно локальным анализом PE-заголовков. Xash3D Win32 содержит xash3d.exe, xash.dll, ref_gl.dll, menu.dll, filesystem_stdio.dll, vgui.dll, утилиты и valve/extras.pk3; все PE-бинарники имеют machine 0x014C. ReGameDLL содержит cstrike/dlls/mp.dll, также x86.
+
+В engine-probe.yml добавлена сборка ReGameDLL в Win32 job Xash3D и включение cstrike/dlls/mp.dll в общий артефакт. После завершения этого CI run появится единый архитектурно согласованный пакет. Даже его успешная сборка не заменит runtime-проверку загрузки GameDLL и запуска матча с легально полученными ресурсами CS 1.6.
+
+Решение о выборе движка пока не принято. Главный открытый риск — реальная загрузка и совместимость игровой DLL, а также объём работ по модернизации renderer.
