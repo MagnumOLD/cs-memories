@@ -216,3 +216,16 @@ A Linux x64 Xash3D build job has now been added alongside the Windows jobs so it
 В engine-probe.yml добавлена сборка ReGameDLL в Win32 job Xash3D и включение cstrike/dlls/mp.dll в общий артефакт. После завершения этого CI run появится единый архитектурно согласованный пакет. Даже его успешная сборка не заменит runtime-проверку загрузки GameDLL и запуска матча с легально полученными ресурсами CS 1.6.
 
 Решение о выборе движка пока не принято. Главный открытый риск — реальная загрузка и совместимость игровой DLL, а также объём работ по модернизации renderer.
+
+
+## Параллельная сборка согласованных платформенных пакетов (2026-12-19)
+
+Workflow `.github/workflows/engine-probe.yml` объединяет в одном запуске три независимых направления:
+
+- Windows x64: Xash3D FWGS client и engine tests;
+- Windows Win32: Xash3D FWGS, GameDLL ReGameDLL_CS той же архитектуры, engine tests и PE-проверка;
+- Linux x64: Xash3D FWGS, GameDLL ReGameDLL_CS с `XASH_COMPAT=ON`, engine tests и ELF-проверка.
+
+Windows Win32 и Linux x64 GameDLL теперь собираются рядом с соответствующими клиентами в одном job и попадают в единый платформенный artifact. Отдельные package workflows выполняют структурную и архитектурную проверку этих комплектов. Это исключает ручное смешивание результатов разных запусков.
+
+Полная матрица [run 50387723386](https://github.com/MagnumOLD/cs-memories/actions/runs/50387723386) на момент записи ещё выполняла компиляцию. Успешный runtime запуск, загрузка GameDLL и старт матча по-прежнему не подтверждены.
