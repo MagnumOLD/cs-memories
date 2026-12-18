@@ -2,6 +2,8 @@
 
 This directory defines the non-destructive asset workflow for Counter-Strike: Memories.
 
+See [original asset source and acquisition](original-asset-source.md) for the verified Steam depot reference, provenance rules, and the separate sourcing requirements for Tuscan.
+
 ## Required per-asset record
 
 Use [asset-manifest.schema.json](asset-manifest.schema.json) and [asset-manifest.template.json](asset-manifest.template.json) to record source provenance, SHA-256, critical landmarks, derivative methods, and validation evidence. Replace all template placeholders; never reuse its example hash or landmarks.
