@@ -146,6 +146,56 @@ jobs:
         working-directory: engine/xash3d-fwgs
         run: waf.bat build
 
+      - name: Checkout ReGameDLL_CS
+        uses: actions/checkout@v4
+        with:
+          repository: rehlds/ReGameDLL_CS
+          ref: 5.30.0.814
+          path: third_party/ReGameDLL_CS
+          submodules: false
+          fetch-depth: 1
+
+      - name: Checkout pinned CSSDK submodule
+        uses: actions/checkout@v4
+        with:
+          repository: s1lentq/CSSDK
+          ref: a09ee092843489fa95a8c002a44860427812094c
+          path: third_party/ReGameDLL_CS/regamedll/extra/cssdk
+          fetch-depth: 1
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build matching Win32 Counter-Strike GameDLL
+        shell: pwsh
+        working-directory: third_party/ReGameDLL_CS
+        run: |
+          $solutionDir = (Join-Path (Get-Location) "msvc") + [System.IO.Path]::DirectorySeparatorChar
+          msbuild regamedll/msvc/ReGameDLL.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:PlatformToolset=v143 -p:SolutionDir="$solutionDir" /t:Clean,Build /p:XPDeprecationWarning=false
+          if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release project build failed" }
+          $dll = Join-Path (Get-Location) "msvc/Release/mp.dll"
+          if (!(Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Expected GameDLL output not found: $dll" }
+          $destination = Join-Path $env:GITHUB_WORKSPACE "artifacts/xash3d-windows-win32/cstrike/dlls"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Copy-Item -LiteralPath $dll -Destination (Join-Path $destination "mp.dll") -Force
+
+      - name: Verify packaged GameDLL is Win32
+        shell: pwsh
+        run: |
+          $dllPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/xash3d-windows-win32/cstrike/dlls/mp.dll"
+          $stream = [System.IO.File]::OpenRead($dllPath)
+          try {
+            $reader = [System.IO.BinaryReader]::new($stream)
+            $stream.Position = 0x3C
+            $peOffset = $reader.ReadInt32()
+            $stream.Position = $peOffset
+            if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid GameDLL PE signature" }
+            $machine = $reader.ReadUInt16()
+            if ($machine -ne 0x014C) { throw ("Expected Win32 GameDLL, got PE machine 0x{0:X4}" -f $machine) }
+            Write-Host "Verified matching x86 client/GameDLL package"
+          }
+          finally { $stream.Dispose() }
+
       - name: Install build into isolated staging directory
         shell: cmd
         working-directory: engine/xash3d-fwgs
