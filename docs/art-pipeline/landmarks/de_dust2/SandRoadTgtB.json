@@ -38,5 +38,13 @@
       "max_center_shift": 0.01,
       "min_iou": 0.85
     }
-  ]
+  ],
+  "source_wad": "cs_dust.wad",
+  "source_archive_sha256": "f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071787fa19",
+  "source_dimensions": [
+    256,
+    256
+  ],
+  "source_texture_sha256": "9e229364a970957ce71aebf7e268371db088c55fa8c9d2276ec241bcfd84abdb",
+  "source_pixel_sha256": "e02c08eec10c3108cacfcb64c46541f0f5739c3a9893f5da72b055e40b4f3730"
 }
