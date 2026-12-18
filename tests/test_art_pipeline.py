@@ -57,6 +57,23 @@ class WadTests(unittest.TestCase):
             with Image.open(root / "out" / "0000_{MASK.png") as image:
                 self.assertEqual(image.info.get("transparency"), 255)
 
+    def test_preserves_animated_texture_name_but_sanitizes_png_filename(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            name = b"+0~fifties_lgt2"
+            mip = make_miptex(name=name)
+            directory = WAD_HEADER.size + len(mip)
+            lump = LUMP_HEADER.pack(WAD_HEADER.size, len(mip), len(mip), 0x43, 0, 0, name)
+            wad = root / "animated.wad"
+            wad.write_bytes(WAD_HEADER.pack(b"WAD3", 1, directory) + mip + lump)
+            entries = read_wad3(wad)
+            self.assertEqual(entries[0]["name"], "+0~fifties_lgt2")
+            self.assertEqual(decode_miptex(mip)[0], "+0~fifties_lgt2")
+            report = extract_wad3(wad, root / "out")
+            self.assertEqual(report["exported"][0]["name"], "+0~fifties_lgt2")
+            self.assertEqual(report["exported"][0]["output"], "0000__0_fifties_lgt2.png")
+            self.assertTrue((root / "out" / "0000__0_fifties_lgt2.png").is_file())
+
     def test_reject_bad_signature(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad.wad"
