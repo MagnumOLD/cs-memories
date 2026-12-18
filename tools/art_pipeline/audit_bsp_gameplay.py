@@ -168,8 +168,11 @@ def compare_bsp_gameplay(baseline: dict, candidate: dict, manifest: dict) -> dic
     if not isinstance(approved, dict):
         raise BspGameplayAuditError("Manifest has no approved_baseline object")
     expected_hash = approved.get("source_sha256")
-    if not isinstance(expected_hash, str) or len(expected_hash) != 64:
+    if (not isinstance(expected_hash, str) or len(expected_hash) != 64 or
+        any(char not in "0123456789abcdef" for char in expected_hash.lower())):
         raise BspGameplayAuditError("Manifest must declare the approved baseline SHA-256")
+    if approved.get("bsp_version") != 30:
+        raise BspGameplayAuditError("Approved baseline manifest must target BSP version 30")
     if baseline.get("source_sha256") != expected_hash:
         raise BspGameplayAuditError("Baseline BSP report SHA-256 does not match the approved map")
     if baseline.get("bsp_version") != 30 or candidate.get("bsp_version") != 30:
@@ -178,6 +181,9 @@ def compare_bsp_gameplay(baseline: dict, candidate: dict, manifest: dict) -> dic
     if not isinstance(expected_counts, dict):
         raise BspGameplayAuditError("Manifest has no expected_counts object")
     baseline_counts, candidate_counts = _actual_counts(baseline), _actual_counts(candidate)
+    for key, value in expected_counts.items():
+        if key not in baseline_counts or isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise BspGameplayAuditError(f"Manifest expected count {key!r} is invalid")
     baseline_checks = {key: {"expected": value, "actual": baseline_counts.get(key),
                              "passed": baseline_counts.get(key) == value}
                        for key, value in expected_counts.items()}
@@ -185,7 +191,10 @@ def compare_bsp_gameplay(baseline: dict, candidate: dict, manifest: dict) -> dic
                           "matches": baseline_counts[key] == candidate_counts[key]}
                     for key in ("ct_spawns", "t_spawns", "bomb_targets", "buy_zones")}
 
-    tolerance = float(approved.get("gameplay_coordinate_tolerance", 0.01))
+    raw_tolerance = approved.get("gameplay_coordinate_tolerance", 0.01)
+    if isinstance(raw_tolerance, bool) or not isinstance(raw_tolerance, (int, float)):
+        raise BspGameplayAuditError("Invalid gameplay_coordinate_tolerance")
+    tolerance = float(raw_tolerance)
     if not math.isfinite(tolerance) or tolerance < 0:
         raise BspGameplayAuditError("Invalid gameplay_coordinate_tolerance")
     source_spawns = baseline["entity_summary"]["player_spawns"]
