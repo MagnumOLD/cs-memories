@@ -23,7 +23,7 @@ jobs:
         with:
           name: dust2-wad-acquisition
           repository: ${{ github.repository }}
-          run-id: 50403179530
+          run-id: 50412571304
           github-token: ${{ github.token }}
           path: work/dust2-wads
 
