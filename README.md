@@ -64,3 +64,15 @@ Counter-Strike: Memories — самостоятельный проект, цел
 ## Репозиторий
 
 Все исходники, инструменты, сборки и настройки Counter-Strike: Memories ведутся отдельно в этом репозитории. Другие проекты не являются частью его исходной базы или системы сборки.
+
+
+## Проверка согласованной Windows Win32-связки (2026-12-18)
+
+Завершены независимые сборки Xash3D FWGS и ReGameDLL_CS:
+
+- Xash3D FWGS Windows x64 и Win32: https://github.com/MagnumOLD/cs-memories/actions/runs/50384088619
+- ReGameDLL_CS 5.30.0.814 Windows Win32 и Linux x64 Xash3D ABI: https://github.com/MagnumOLD/cs-memories/actions/runs/50384399701
+- В Win32 engine artifact проверены PE machine всех EXE/DLL; в ReGameDLL workflow проверены архитектура и обязательные GoldSrc exports.
+- Локально скачанные архивы повторно проверены: все Windows EXE/DLL движка и mp.dll имеют PE machine 0x014C (x86).
+
+Следующий CI-пакет объединяет Win32 Xash3D и собранную из закреплённого ReGameDLL_CS GameDLL в один артефакт, чтобы исключить ошибочную комбинацию бинарников разных архитектур. Это проверка сборки и упаковки, а не доказательство запуска полноценной Counter-Strike: для runtime-теста всё ещё нужны легально полученные игровые ресурсы.
