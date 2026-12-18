@@ -38,7 +38,7 @@ jobs:
           cache-dependency-path: requirements-art-pipeline.txt
       - name: Install tooling
         run: python -m pip install -r requirements-art-pipeline.txt
-      # Re-run full cross-platform validation after model geometry inspector changes.
+      # Re-run full cross-platform validation after final model inspector fix.
       - name: Compile pipeline modules
         run: python -m compileall -q tools tests
       - name: Run asset pipeline tests
