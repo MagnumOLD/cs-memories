@@ -74,6 +74,30 @@ class MdlGeometryTests(unittest.TestCase):
             self.assertEqual(seq["bounds_max"], [1.0, 2.0, 3.0])
             self.assertEqual(seq["blend_count"], 1)
 
+    def test_rejects_out_of_range_normal_index(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad-normal.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            model_offset = HEADER_SIZE + 76
+            command_offset = struct.unpack_from("<i", data, model_offset + 112 + 4)[0]
+            struct.pack_into("<h", data, command_offset + 2 + 8 + 2, 3)
+            path.write_bytes(data)
+            with self.assertRaisesRegex(MdlGeometryError, "references normal"):
+                inspect_mdl_geometry(path)
+
+    def test_rejects_non_finite_vertex(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "nan-vertex.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            model_offset = HEADER_SIZE + 76
+            vertex_offset = struct.unpack_from("<i", data, model_offset + 88)[0]
+            struct.pack_into("<f", data, vertex_offset, float("nan"))
+            path.write_bytes(data)
+            with self.assertRaisesRegex(MdlGeometryError, "non-finite vertex"):
+                inspect_mdl_geometry(path)
+
     def test_rejects_bad_header(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad.mdl"
