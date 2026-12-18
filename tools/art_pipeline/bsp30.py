@@ -120,7 +120,7 @@ def inspect_bsp(path: Path) -> dict:
             raise Bsp30Error(f"Model {model_index} contains non-finite bounds or origin")
         if any(mins[axis] > maxs[axis] for axis in range(3)):
             raise Bsp30Error(f"Model {model_index} has inverted bounds")
-        first_face, face_count = model[15], model[16]
+        first_face, face_count = model[14], model[15]
         if first_face < 0 or face_count < 0 or first_face + face_count > len(faces):
             raise Bsp30Error(f"Model {model_index} has an invalid face range")
         model_records.append({"model_index": model_index, "bounds_min": list(mins),
