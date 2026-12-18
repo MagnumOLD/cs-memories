@@ -82,7 +82,9 @@ The table is sorted by descending face-reference count. Zero-face entries are re
 | `SandRoadTgtA` | 256×256 | 0 | 0.0 | cs_dust.wad |
 | `clip` | 16×16 | 0 | 0.0 | halflife.wad |
 
-23 of the 29 external texture slots are referenced by at least one BSP face; six have zero face references. The six zero-face slots are not silently discarded: animation frames, alternate texture slots, and special-purpose textures may still be required by the original asset set or engine behavior.
+23 of the 29 external texture slots are referenced by at least one BSP face; six have zero face references. Polygon area is summed in GoldSrc world units squared. It is a geometric measure, not screen-space visibility, and includes special surfaces such as sky and trigger textures.
+
+The six zero-face slots are not silently discarded: animation frames, alternate texture slots, and special-purpose textures may still be required by the original asset set or engine behavior.
 
 ## Important parser correction
 
