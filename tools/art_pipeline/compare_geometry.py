@@ -189,6 +189,64 @@ def _landmark_results(path: Path | None, absolute: float) -> list[dict]:
     return results
 
 
+def _animation_motion_comparison(left: dict, right: dict, absolute: float, relative: float) -> dict:
+    left_anim, right_anim = left.get("animation"), right.get("animation")
+    if left_anim is None or right_anim is None:
+        return {"status": "not_present_in_report", "passed": True, "compared_samples": 0}
+    left_status, right_status = left_anim.get("status"), right_anim.get("status")
+    if left_status != right_status:
+        return {"status": "animation_decode_status_mismatch", "passed": False,
+                "source_status": left_status, "derivative_status": right_status,
+                "compared_samples": 0}
+    if left_status == "external_sequence_group":
+        return {"status": "external_sequence_group_unresolved", "passed": False,
+                "sequence_group": left_anim.get("sequence_group"), "compared_samples": 0}
+    if left_status == "no_frame_bone_animation":
+        return {"status": "static_or_empty", "passed": True, "compared_samples": 0}
+    if left_status != "decoded":
+        return {"status": "animation_not_decoded", "passed": False,
+                "source_status": left_status, "compared_samples": 0}
+    left_blends, right_blends = left_anim.get("decoded_blends"), right_anim.get("decoded_blends")
+    if not isinstance(left_blends, list) or not isinstance(right_blends, list) or len(left_blends) != len(right_blends):
+        return {"status": "blend_count_mismatch", "passed": False, "compared_samples": 0}
+    compared, maximum, squared_sum, passed = 0, 0.0, 0.0, True
+    for blend_index, (left_blend, right_blend) in enumerate(zip(left_blends, right_blends)):
+        left_bones, right_bones = left_blend.get("bones"), right_blend.get("bones")
+        if not isinstance(left_bones, list) or not isinstance(right_bones, list) or len(left_bones) != len(right_bones):
+            return {"status": "bone_track_count_mismatch", "passed": False, "blend_index": blend_index,
+                    "compared_samples": compared}
+        for bone_index, (left_bone, right_bone) in enumerate(zip(left_bones, right_bones)):
+            if left_bone.get("bone_name") != right_bone.get("bone_name"):
+                return {"status": "bone_track_identity_mismatch", "passed": False,
+                        "blend_index": blend_index, "bone_index": bone_index,
+                        "compared_samples": compared}
+            for channel_group in ("position", "rotation"):
+                a_group, b_group = left_bone.get(channel_group), right_bone.get(channel_group)
+                if not isinstance(a_group, list) or not isinstance(b_group, list) or len(a_group) != 3 or len(b_group) != 3:
+                    raise GeometryComparisonError(f"Animation {channel_group} must contain three channels")
+                for axis, (a_values, b_values) in enumerate(zip(a_group, b_group)):
+                    if not isinstance(a_values, list) or not isinstance(b_values, list) or len(a_values) != len(b_values):
+                        return {"status": "frame_track_length_mismatch", "passed": False,
+                                "blend_index": blend_index, "bone_index": bone_index,
+                                "channel_group": channel_group, "axis": axis,
+                                "compared_samples": compared}
+                    for a, b in zip(a_values, b_values):
+                        if (isinstance(a, bool) or isinstance(b, bool) or
+                            not isinstance(a, (int, float)) or not isinstance(b, (int, float)) or
+                            not math.isfinite(a) or not math.isfinite(b)):
+                            raise GeometryComparisonError("Animation tracks must contain finite numeric samples")
+                        delta = abs(float(a) - float(b))
+                        tolerance = absolute + relative * max(abs(float(a)), abs(float(b)))
+                        maximum = max(maximum, delta)
+                        squared_sum += delta * delta
+                        compared += 1
+                        if delta > tolerance:
+                            passed = False
+    return {"status": "compared", "passed": passed, "compared_samples": compared,
+            "max_absolute_error": maximum,
+            "rms_error": math.sqrt(squared_sum / compared) if compared else 0.0}
+
+
 def compare_geometry(source_path: Path, derivative_path: Path, *,
                      absolute_tolerance: float = 0.01,
                      relative_tolerance: float = 0.001,
@@ -258,6 +316,7 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
             "frame_count_matches": left.get("frame_count") == right.get("frame_count"),
             "fps_matches": _close(float(left.get("fps", 0)), float(right.get("fps", 0)), absolute_tolerance, relative_tolerance),
             "bounds_passed": all(abs(float(left.get("bounds_min", [0, 0, 0])[i]) - float(right.get("bounds_min", [0, 0, 0])[i])) <= absolute_tolerance and abs(float(left.get("bounds_max", [0, 0, 0])[i]) - float(right.get("bounds_max", [0, 0, 0])[i])) <= absolute_tolerance for i in range(3)),
+            "animation_motion": _animation_motion_comparison(left, right, absolute_tolerance, relative_tolerance),
         }
 
     checks = [
@@ -282,7 +341,7 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
         {"name": "animation sequence identities and timing",
          "passed": not missing_sequences and not added_sequences and all(
              item["frame_count_matches"] and item["fps_matches"] and item["bounds_passed"]
-             for item in sequence_results.values()),
+             and item["animation_motion"]["passed"] for item in sequence_results.values()),
          "missing": missing_sequences, "added": added_sequences},
     ]
     if landmarks_path is not None:
@@ -307,7 +366,7 @@ def compare_geometry(source_path: Path, derivative_path: Path, *,
         "coordinate_policy": {"source": source_policy, "derivative": derivative_policy,
                               "automatic_alignment": False, "automatic_rescaling": False,
                               "policies_match": coordinate_policy_matches},
-        "note": "This numerical gate checks model-space bounds, named bone hierarchy, hitbox bounds and explicitly supplied landmark pairs. It also compares named attachment transforms and sequence timing/bounds, but does not decode or compare compressed per-frame animation motion. It does not replace silhouette review, UV/texture landmark review or in-game testing.",
+        "note": "This numerical gate checks model-space bounds, named bone hierarchy, hitbox bounds and explicitly supplied landmark pairs. It also compares named attachment transforms and sequence timing/bounds, and compares decoded per-frame position/rotation channels with max-error and RMS metrics. It does not replace silhouette review, UV/texture landmark review or in-game testing.",
     }
 
 
