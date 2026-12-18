@@ -47,7 +47,8 @@ class UvLandmarkSurfaceMatchTests(unittest.TestCase):
         result = match_uv_landmarks(bsp, [manifest()])
         match = result["landmarks"][0]["matches"][0]
         self.assertEqual(match["tile_offset"], [1, 0])
-        self.assertAlmostEqual(match["overlap_fraction"], 1.0)
+        self.assertAlmostEqual(match["landmark_coverage"], 1.0)
+        self.assertAlmostEqual(match["overlap_fraction"], 1.0 / 9.0)
 
     def test_reports_texture_not_referenced_by_bsp(self):
         result = match_uv_landmarks({"face_texture_mappings": []}, [manifest("NOT_USED")])
