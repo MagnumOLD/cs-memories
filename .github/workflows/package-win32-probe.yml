@@ -5,12 +5,17 @@ on:
     inputs:
       xash_run_id:
         description: "Successful Engine compatibility probe run ID"
-        required: true
+        required: false
+        default: "50384088619"
         type: string
       regamedll_run_id:
         description: "Successful ReGameDLL compatibility probe run ID"
-        required: true
+        required: false
+        default: "50384399701"
         type: string
+  push:
+    paths:
+      - ".github/workflows/package-win32-probe.yml"
 
 permissions:
   actions: read
@@ -27,7 +32,7 @@ jobs:
         with:
           name: xash3d-fwgs-windows-win32
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.xash_run_id }}
+          run-id: ${{ inputs.xash_run_id || '50384088619' }}
           github-token: ${{ github.token }}
           path: package/xash3d
 
@@ -36,7 +41,7 @@ jobs:
         with:
           name: regamedll-cs-windows-win32
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.regamedll_run_id }}
+          run-id: ${{ inputs.regamedll_run_id || '50384399701' }}
           github-token: ${{ github.token }}
           path: package/game
 
