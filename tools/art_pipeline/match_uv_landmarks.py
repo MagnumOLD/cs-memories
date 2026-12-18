@@ -73,6 +73,11 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
                        landmark_manifests: list[dict[str, Any]],
                        *, max_tile_intersections: int = 4096) -> dict[str, Any]:
     faces_by_texture: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    slots_by_texture: dict[str, dict[str, Any]] = {}
+    for slot in bsp_report.get("textures", []):
+        name = slot.get("name")
+        if isinstance(name, str) and name:
+            slots_by_texture[name.casefold()] = slot
     for face in bsp_report.get("face_texture_mappings", []):
         name = face.get("texture_name")
         if isinstance(name, str) and name:
@@ -88,7 +93,12 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
             any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in dimensions)):
             raise LandmarkMatchError(f"{texture_name}: source_dimensions must be two positive integers")
         width, height = dimensions
-        faces = faces_by_texture.get(texture_name.casefold(), [])
+        normalized_name = texture_name.casefold()
+        faces = faces_by_texture.get(normalized_name, [])
+        slot = slots_by_texture.get(normalized_name)
+        if slot is None and faces:
+            slot = {"index": None, "face_reference_count": len(faces)}
+        slot_face_count = int(slot.get("face_reference_count", len(faces)) or 0) if slot else 0
         for landmark in manifest.get("landmarks", []):
             bbox = landmark.get("source_uv_bbox")
             if (not isinstance(bbox, list) or len(bbox) != 4 or
@@ -144,9 +154,18 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
                             "world_bounds": _face_world_bounds(face),
                         })
             unique_faces = sorted({item["face_index"] for item in matches if item["face_index"] is not None})
-            status = "texture_not_referenced" if not faces else ("matched" if matches else "no_face_uses_landmark_region")
+            if slot is None:
+                status = "texture_not_referenced"
+            elif slot_face_count == 0:
+                status = "texture_slot_unused"
+            elif not faces:
+                status = "face_mappings_missing"
+            else:
+                status = "matched" if matches else "no_face_uses_landmark_region"
             results.append({
                 "texture_name": texture_name,
+                "bsp_texture_slot_index": slot.get("index") if slot else None,
+                "bsp_slot_face_reference_count": slot_face_count if slot else 0,
                 "landmark_id": landmark.get("id"),
                 "source_uv_bbox": bbox,
                 "texture_face_count": len(faces),
@@ -164,6 +183,8 @@ def match_uv_landmarks(bsp_report: dict[str, Any],
         "landmark_count": len(results),
         "matched_landmark_count": sum(item["status"] == "matched" for item in results),
         "unreferenced_texture_landmark_count": sum(item["status"] == "texture_not_referenced" for item in results),
+        "unused_texture_slot_landmark_count": sum(item["status"] == "texture_slot_unused" for item in results),
+        "missing_face_mapping_count": sum(item["status"] == "face_mappings_missing" for item in results),
         "unmatched_region_count": sum(item["status"] == "no_face_uses_landmark_region" for item in results),
         "landmarks": results,
         "coordinate_note": (
