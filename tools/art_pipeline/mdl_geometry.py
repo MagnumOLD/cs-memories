@@ -89,6 +89,8 @@ def _decode_sequence_animation(data: bytes, descriptor_offset: int, descriptor: 
     frame_count, blend_count = descriptor[7], descriptor[23]
     animation_offset, sequence_group = descriptor[24], descriptor[32]
     label = _name(descriptor[0])
+    if frame_count < 0 or blend_count < 0:
+        raise MdlGeometryError(f"Sequence {label!r} has invalid animation counts")
     if sequence_group != 0:
         return {"status": "external_sequence_group", "sequence_group": sequence_group,
                 "decoded_blends": []}
