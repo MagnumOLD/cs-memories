@@ -60,7 +60,7 @@ python -m tools.art_pipeline.compare_geometry work/reports/source-geometry.json 
 
 The geometry comparator checks matching model bounds, dimensions, proportions, placement, bone hierarchy, hitbox bounds, named attachment transforms, animation sequence identity/timing/bounds, decoded per-frame position/rotation tracks (maximum absolute and RMS error), and explicitly paired 3D landmarks. It intentionally does not align or normalize either input. Both reports must use the same coordinate system and units. A changed triangle count is recorded as diagnostic information, not treated as failure. The comparator does not yet calculate mesh-to-mesh surface distance or silhouette overlap; those require a later geometric registration/sampling stage and must not be inferred from matching bounding boxes.
 
-Compare an original texture with a newly authored derivative:
+\nCatalog extracted WAD textures, retain source and pixel hashes, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):\n```sh\npython -m tools.art_pipeline.texture_catalog --root work/extracted \\\n  --report work/reports/cs_dust.json --report work/reports/halflife.json \\\n  --report work/reports/decals.json --max-hamming 4 \\\n  --out work/reviews/dust2-texture-catalog.json\n```\n\nCompare an original texture with a newly authored derivative:
 ```sh
 python -m tools.art_pipeline.compare_images work/source-textures/0001_TEXTURE.png work/derived/TEXTURE.png --out work/reviews/TEXTURE --landmarks work/manifests/TEXTURE-landmarks.json
 ```
