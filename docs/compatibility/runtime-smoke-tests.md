@@ -8,6 +8,8 @@ The engine build workflow now has a bounded installed-client startup probe on al
 
 Latest verified matrix: [engine compatibility probe 50411338249](https://github.com/MagnumOLD/cs-memories/actions/runs/50411338249) completed the installed-client smoke step on Linux x64, Windows x64, and Windows Win32. Windows processes survived the five-second liveness window; Linux returned a clean exit code under Xvfb.
 
+The same run published three engine-only artifacts: `xash3d-fwgs-linux-x64`, `xash3d-fwgs-windows-x64`, and `xash3d-fwgs-windows-win32`. They do not contain the approved Dust2 map or constitute a complete game package.
+
 This is deliberately a **process-start/liveness gate**, not a game-runtime acceptance test. It can catch missing executables, loader failures, immediate crashes, and some startup regressions. It does not prove that the engine loaded a real BSP, WAD, ReGameDLL, renderer scene, or playable match.
 
 ## Remaining runtime gates
