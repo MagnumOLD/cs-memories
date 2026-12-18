@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - '.github/workflows/dust2-wad-acquisition.yml'
+      - 'tools/art_pipeline/wad3.py'
+      - 'tests/test_art_pipeline.py'
 
 permissions:
   contents: read
