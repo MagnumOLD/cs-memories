@@ -2,6 +2,8 @@
 
 > Та самая Counter-Strike. Такой, какой мы всегда мечтали её увидеть.
 
+[![Engine compatibility probe](https://github.com/MagnumOLD/cs-memories/actions/workflows/engine-probe.yml/badge.svg)](https://github.com/MagnumOLD/cs-memories/actions/workflows/engine-probe.yml)
+
 Counter-Strike: Memories — самостоятельный проект, цель которого — бережно перенести дух и игровые ощущения Counter-Strike 1.6 в современную техническую реализацию.
 
 Это личный проект для игры с друзьями. Это не попытка превратить Counter-Strike в другую игру, не CS2 в старых декорациях и не просто HD-пак.
