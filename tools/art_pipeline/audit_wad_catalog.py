@@ -68,6 +68,17 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
                 "wad": sorted([list(x) for x in wad_dims]),
             }
 
+    external_face_reference_count = sum(
+        max(0, int(entry.get("face_reference_count", 0) or 0)) for entry in external
+    )
+    unresolved_names = set(missing)
+    unresolved_external_face_references = sum(
+        max(0, int(entry.get("face_reference_count", 0) or 0))
+        for entry in external
+        if entry.get("name") is None or str(entry.get("name")).casefold() in unresolved_names
+    )
+    matched_external_face_references = external_face_reference_count - unresolved_external_face_references
+
     return {
         "source_bsp": bsp.get("source"),
         "bsp_version": bsp.get("bsp_version"),
@@ -83,7 +94,9 @@ def audit_catalog(bsp: dict[str, Any], wad_reports: list[dict[str, Any]]) -> dic
         "unused_wad_texture_names": unused,
         "duplicate_wad_texture_names": duplicate_sources,
         "dimension_conflicts": dimension_conflicts,
-        "unresolved_external_face_references": bsp.get("unresolved_external_face_references"),
+        "external_face_reference_count": external_face_reference_count,
+        "matched_external_face_reference_count": matched_external_face_references,
+        "unresolved_external_face_references": unresolved_external_face_references,
         "status": "complete" if not missing and not unnamed_external_slots and not dimension_conflicts else "incomplete",
         "note": (
             "Name-based reconciliation only. A matching name does not prove identical pixel content, "
