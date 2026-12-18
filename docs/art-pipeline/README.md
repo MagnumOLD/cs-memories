@@ -79,7 +79,7 @@ python -m tools.art_pipeline.texture_contact_sheet work/reports/cs_dust.json \
   --root work/extracted --columns 4 --out work/reviews/cs-dust-contact-sheet.png
 ```
 
-Catalog extracted WAD textures, retain source and pixel hashes, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):
+Catalog extracted WAD textures, retain source and pixel hashes, distinguish byte-identical from pixel-identical duplicates, measure alpha/entropy/edge characteristics, and flag perceptually similar pairs for manual review (never auto-deduplicates):
 ```sh
 python -m tools.art_pipeline.texture_catalog --root work/extracted \
   --report work/reports/cs_dust.json --report work/reports/halflife.json \
