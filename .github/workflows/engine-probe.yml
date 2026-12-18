@@ -85,3 +85,100 @@ jobs:
           path: artifacts/xash3d-windows-x64
           if-no-files-found: error
           retention-days: 14
+
+  build-xash3d-windows-win32:
+    name: Build pinned Xash3D FWGS (Windows Win32)
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Xash3D FWGS
+        uses: actions/checkout@v4
+        with:
+          repository: FWGS/xash3d-fwgs
+          ref: 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
+          path: engine/xash3d-fwgs
+          submodules: false
+          fetch-depth: 1
+
+      - name: Fetch engine submodules with retry
+        shell: pwsh
+        working-directory: engine/xash3d-fwgs
+        run: |
+          for ($attempt = 1; $attempt -le 5; $attempt++) {
+            git submodule sync --recursive
+            git submodule update --init --recursive
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($attempt -eq 5) { throw "Submodule checkout failed after $attempt attempts" }
+            Write-Host "Submodule checkout failed; retrying in 20 seconds (attempt $attempt/5)"
+            Start-Sleep -Seconds 20
+          }
+
+      - name: Set up MSVC x86
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Download SDL2 development package
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "SDL2-devel-2.32.10-VC.zip"
+          $url = "https://www.libsdl.org/release/SDL2-devel-2.32.10-VC.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $env:RUNNER_TEMP
+          $source = Join-Path $env:RUNNER_TEMP "SDL2-2.32.10"
+          $target = Join-Path $env:GITHUB_WORKSPACE "engine/xash3d-fwgs/SDL2_VC"
+          if (!(Test-Path $source)) { throw "SDL2 package folder not found: $source" }
+          Move-Item -Path $source -Destination $target
+
+      - name: Configure Xash3D FWGS for Windows Win32
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat configure -s SDL2_VC -T release --enable-utils --enable-tests --enable-lto -4
+
+      - name: Build Xash3D FWGS
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat build
+
+      - name: Install build into isolated staging directory
+        shell: cmd
+        working-directory: engine/xash3d-fwgs
+        run: waf.bat install --destdir=../../artifacts/xash3d-windows-win32
+
+      - name: Verify installed PE binaries are x86
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "artifacts/xash3d-windows-win32" -Recurse -File | Where-Object { $_.Extension -in @(".exe", ".dll") }
+          if ($files.Count -eq 0) { throw "No PE binaries found in installed Xash3D package" }
+          foreach ($file in $files) {
+            $stream = [System.IO.File]::OpenRead($file.FullName)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              if ($stream.Length -lt 64) { throw "Truncated PE file: $($file.FullName)" }
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadInt32()
+              if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE header offset: $($file.FullName)" }
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
+              $machine = $reader.ReadUInt16()
+              if ($machine -ne 0x014C) { throw "Expected x86 PE binary, got machine 0x$('{0:X4}' -f $machine): $($file.FullName)" }
+              Write-Host "Verified x86: $($file.FullName)"
+            }
+            finally {
+              $stream.Dispose()
+            }
+          }
+
+      - name: Upload Win32 engine build
+        uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-fwgs-windows-win32
+          path: artifacts/xash3d-windows-win32
+          if-no-files-found: error
+          retention-days: 14
