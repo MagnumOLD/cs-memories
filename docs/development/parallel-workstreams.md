@@ -132,11 +132,12 @@
 
 Результаты:
 - renderer feasibility report с конкретными upstream точками интеграции;
+- draft material-sidecar schema/template с source hashes, PBR channels, color spaces, normal-map convention и legacy fallback;
 - архитектурная схема и ADR до крупных изменений;
 - минимальный экспериментальный renderer path;
 - сравнительные скриншоты и performance captures.
 
-Предварительный renderer feasibility report создан: рекомендуется начать с необязательного shader path в project-owned fork OpenGL renderer, сохранив legacy fallback. Это исследование архитектуры, не готовый renderer; upstream Xash3D FWGS сам по себе не считается PBR или Vulkan renderer. Ни одна новая графическая возможность не считается готовой без рабочего прототипа и проверки производительности.
+Предварительный renderer feasibility report создан: рекомендуется начать с необязательного shader path в project-owned fork OpenGL renderer, сохранив legacy fallback. Draft material-sidecar schema/template теперь фиксирует source hashes, PBR channels, color spaces, normal-map convention и legacy fallback. Это исследование архитектуры и data contract, не готовый renderer; upstream Xash3D FWGS сам по себе не считается PBR или Vulkan renderer. Ни одна новая графическая возможность не считается готовой без рабочего прототипа и проверки производительности.
 
 ### 7. Игровая логика и совместимость
 
