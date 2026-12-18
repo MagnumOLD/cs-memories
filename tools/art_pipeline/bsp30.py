@@ -14,7 +14,8 @@ I32 = struct.Struct("<i")
 LUMP_COUNT = 15
 MAX_RECORDS = 2_000_000
 LUMP_ENTITIES, LUMP_TEXTURES, LUMP_VERTICES = 0, 2, 3
-LUMP_TEXINFO, LUMP_FACES, LUMP_EDGES, LUMP_SURFEDGES = 6, 7, 12, 13
+LUMP_TEXINFO, LUMP_FACES, LUMP_EDGES, LUMP_SURFEDGES, LUMP_MODELS = 6, 7, 12, 13, 14
+DMODEL = struct.Struct("<9f7i")
 
 class Bsp30Error(ValueError):
     pass
@@ -111,21 +112,48 @@ def inspect_bsp(path: Path) -> dict:
     surfedges = [x[0] for x in _records(lumps[LUMP_SURFEDGES], I32, "Surfedge")]
     usage, unresolved, mappings = Counter(), 0, []
     entities = _parse_entities(lumps[LUMP_ENTITIES])
+    models = _records(lumps[LUMP_MODELS], DMODEL, "Model")
+    model_records = []
+    for model_index, model in enumerate(models):
+        mins, maxs, origin = model[:3], model[3:6], model[6:9]
+        if not all(math.isfinite(value) for value in (*mins, *maxs, *origin)):
+            raise Bsp30Error(f"Model {model_index} contains non-finite bounds or origin")
+        if any(mins[axis] > maxs[axis] for axis in range(3)):
+            raise Bsp30Error(f"Model {model_index} has inverted bounds")
+        first_face, face_count = model[15], model[16]
+        if first_face < 0 or face_count < 0 or first_face + face_count > len(faces):
+            raise Bsp30Error(f"Model {model_index} has an invalid face range")
+        model_records.append({"model_index": model_index, "bounds_min": list(mins),
+                              "bounds_max": list(maxs), "origin": list(origin),
+                              "first_face": first_face, "face_count": face_count})
     entity_counts = Counter(entity.get("classname", "<unnamed>") for entity in entities)
-    player_spawns, bomb_targets = [], []
+    player_spawns, bomb_targets, buy_zones = [], [], []
     for entity in entities:
         classname = entity.get("classname", "")
-        if classname in ("info_player_start", "info_player_deathmatch", "func_bomb_target", "info_bomb_target"):
+        if classname in ("info_player_start", "info_player_deathmatch"):
             try:
                 origin = [float(value) for value in entity.get("origin", "").split()]
                 if len(origin) == 3 and all(math.isfinite(value) for value in origin):
-                    record = {"classname": classname, "origin": origin}
-                    if classname in ("info_player_start", "info_player_deathmatch"):
-                        player_spawns.append(record)
-                    else:
-                        bomb_targets.append(record)
+                    player_spawns.append({"classname": classname, "origin": origin})
             except ValueError:
                 pass
+        if classname in ("func_bomb_target", "info_bomb_target", "func_buyzone"):
+            record = {"classname": classname, "model": entity.get("model")}
+            model_ref = entity.get("model", "")
+            if model_ref.startswith("*") and model_ref[1:].isdigit():
+                model_index = int(model_ref[1:])
+                if model_index < len(model_records):
+                    record["brush_model"] = model_records[model_index]
+            try:
+                origin = [float(value) for value in entity.get("origin", "").split()]
+                if len(origin) == 3 and all(math.isfinite(value) for value in origin):
+                    record["origin"] = origin
+            except ValueError:
+                pass
+            if classname == "func_buyzone":
+                buy_zones.append(record)
+            else:
+                bomb_targets.append(record)
 
     for face_index, face in enumerate(faces):
         plane_index, side, first_edge, edge_count, texinfo_index = face[:5]
@@ -220,7 +248,8 @@ def inspect_bsp(path: Path) -> dict:
         "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
         "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
         "entity_summary": {"total": len(entities), "class_counts": dict(sorted(entity_counts.items())),
-                           "player_spawns": player_spawns, "bomb_targets": bomb_targets},
+                           "player_spawns": player_spawns, "bomb_targets": bomb_targets,
+                           "buy_zones": buy_zones, "brush_model_count": len(model_records)},
         "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized to the embedded texture dimensions; external texture slots remain unresolved.",
         "note": "Read-only structural inspection. No BSP data was changed."
     }
