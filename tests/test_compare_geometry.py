@@ -92,6 +92,28 @@ class GeometryComparisonTests(unittest.TestCase):
             self.assertEqual(result["status"], "rejected")
             self.assertFalse(result["checks"][0]["passed"])
 
+    def test_detects_attachment_transform_and_animation_timing_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, derivative = root / "s.json", root / "d.json"
+            original = report()
+            changed = report()
+            original["attachments"] = [{"name": "muzzle", "bone_name": "weapon",
+                "origin": [1.0, 2.0, 3.0], "vectors": [[1,0,0], [0,1,0], [0,0,1]]}]
+            original["sequences"] = [{"label": "idle", "fps": 30.0, "frame_count": 40,
+                "bounds_min": [-1,-1,-1], "bounds_max": [1,1,1]}]
+            changed["attachments"] = [{"name": "muzzle", "bone_name": "weapon",
+                "origin": [1.5, 2.0, 3.0], "vectors": [[1,0,0], [0,1,0], [0,0,1]]}]
+            changed["sequences"] = [{"label": "idle", "fps": 24.0, "frame_count": 36,
+                "bounds_min": [-1,-1,-1], "bounds_max": [1,1,1]}]
+            self.write_json(source, original)
+            self.write_json(derivative, changed)
+            result = compare_geometry(source, derivative)
+            self.assertEqual(result["status"], "rejected")
+            checks = {item["name"]: item for item in result["checks"]}
+            self.assertFalse(checks["attachment identities, bones and transforms"]["passed"])
+            self.assertFalse(checks["animation sequence identities and timing"]["passed"])
+
     def test_rejects_non_finite_coordinates(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
