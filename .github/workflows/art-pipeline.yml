@@ -11,7 +11,7 @@ on:
   pull_request:
     paths:
       - "tools/art_pipeline/**"
-      - "tests/test_art_pipeline.py"
+      - "tests/**"
       - "requirements-art-pipeline.txt"
       - "docs/art-pipeline/**"
       - ".github/workflows/art-pipeline.yml"
