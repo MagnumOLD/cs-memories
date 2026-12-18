@@ -12,7 +12,7 @@ permissions:
 jobs:
   windows-win32:
     name: Build ReGameDLL_CS Windows Win32
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - name: Checkout ReGameDLL_CS 5.30.0.814
@@ -40,7 +40,7 @@ jobs:
         working-directory: third_party/ReGameDLL_CS
         run: |
           $solutionDir = "$(Get-Location)\\msvc\\"
-          msbuild regamedll/msvc/ReGameDLL.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:SolutionDir="$solutionDir" /t:Clean,Build /p:XPDeprecationWarning=false
+          msbuild regamedll/msvc/ReGameDLL.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:PlatformToolset=v143 -p:SolutionDir="$solutionDir" /t:Clean,Build /p:XPDeprecationWarning=false
           if ($LASTEXITCODE -ne 0) { throw "ReGameDLL Win32 Release project build failed" }
           $dll = Get-ChildItem -Path . -Filter mp.dll -File -Recurse | Where-Object { $_.FullName -notmatch "\\\\(dep|third_party)\\\\" } | Select-Object -First 1
           if ($null -eq $dll) { throw "Expected mp.dll was not produced by the GameDLL project" }
