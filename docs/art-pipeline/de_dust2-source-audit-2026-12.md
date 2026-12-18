@@ -50,37 +50,37 @@ The audit is name- and dimension-based. It confirms that each BSP external textu
 
 The table is sorted by descending face-reference count. Zero-face entries are retained because their texture slots are still part of the BSP/WAD relationship.
 
-| Texture | Dimensions | BSP faces | Source WAD |
-|---|---:|---:|---|
-| `-0csSandWall` | 128×240 | 1,554 | cs_dust.wad |
-| `sky` | 16×16 | 1,356 | halflife.wad |
-| `SandTrim` | 96×32 | 921 | cs_dust.wad |
-| `SandCCrete` | 256×192 | 271 | cs_dust.wad |
-| `SandRoad` | 256×256 | 236 | cs_dust.wad |
-| `-2Sand` | 128×128 | 135 | cs_dust.wad |
-| `-0Sand` | 128×128 | 122 | cs_dust.wad |
-| `generic011` | 64×64 | 108 | halflife.wad |
-| `SandCrtSmSd` | 64×64 | 99 | cs_dust.wad |
-| `SandCrtLrgSd` | 128×128 | 91 | cs_dust.wad |
-| `SandWllWndw` | 128×240 | 67 | cs_dust.wad |
-| `SandCrtSmTp` | 64×64 | 40 | cs_dust.wad |
-| `SandCrtLrgTp` | 128×128 | 38 | cs_dust.wad |
-| `+0~fifties_lgt2` | 16×64 | 36 | halflife.wad |
-| `MltryCrteSd2` | 64×64 | 36 | cs_dust.wad |
-| `SandWllDoor` | 192×160 | 26 | cs_dust.wad |
-| `MltryCrteTp` | 64×64 | 25 | cs_dust.wad |
-| `aaaTrigger` | 16×16 | 25 | halflife.wad |
-| `MltryCrteSd` | 64×64 | 22 | cs_dust.wad |
-| `white` | 32×32 | 8 | halflife.wad |
-| `black` | 32×32 | 5 | halflife.wad |
-| `SandRoadTgtB` | 256×256 | 4 | cs_dust.wad |
-| `SandWllDoor2` | 192×160 | 1 | cs_dust.wad |
-| `+a~fifties_lgt2` | 16×64 | 0 | halflife.wad |
-| `-1Sand` | 128×128 | 0 | cs_dust.wad |
-| `-1csSandWall` | 128×240 | 0 | cs_dust.wad |
-| `-3Sand` | 128×128 | 0 | cs_dust.wad |
-| `SandRoadTgtA` | 256×256 | 0 | cs_dust.wad |
-| `clip` | 16×16 | 0 | halflife.wad |
+| Texture | Dimensions | BSP faces | Polygon area (units²) | Source WAD |
+|---|---:|---:|---:|---|
+| `-0csSandWall` | 128×240 | 1,554 | 9,610,449.5 | cs_dust.wad |
+| `sky` | 16×16 | 1,356 | 62,207,991.9 | halflife.wad |
+| `SandTrim` | 96×32 | 921 | 2,959,238.5 | cs_dust.wad |
+| `SandCCrete` | 256×192 | 271 | 3,444,489.2 | cs_dust.wad |
+| `SandRoad` | 256×256 | 236 | 3,787,741.4 | cs_dust.wad |
+| `-2Sand` | 128×128 | 135 | 1,583,049.9 | cs_dust.wad |
+| `-0Sand` | 128×128 | 122 | 1,337,657.7 | cs_dust.wad |
+| `generic011` | 64×64 | 108 | 3,803.0 | halflife.wad |
+| `SandCrtSmSd` | 64×64 | 99 | 421,343.8 | cs_dust.wad |
+| `SandCrtLrgSd` | 128×128 | 91 | 719,944.8 | cs_dust.wad |
+| `SandWllWndw` | 128×240 | 67 | 1,505,842.7 | cs_dust.wad |
+| `SandCrtSmTp` | 64×64 | 40 | 146,684.0 | cs_dust.wad |
+| `SandCrtLrgTp` | 128×128 | 38 | 251,660.4 | cs_dust.wad |
+| `+0~fifties_lgt2` | 16×64 | 36 | 4,656.6 | halflife.wad |
+| `MltryCrteSd2` | 64×64 | 36 | 188,563.5 | cs_dust.wad |
+| `SandWllDoor` | 192×160 | 26 | 345,693.8 | cs_dust.wad |
+| `MltryCrteTp` | 64×64 | 25 | 106,657.3 | cs_dust.wad |
+| `aaaTrigger` | 16×16 | 25 | 3,033,833.4 | halflife.wad |
+| `MltryCrteSd` | 64×64 | 22 | 79,364.5 | cs_dust.wad |
+| `white` | 32×32 | 8 | 131,072.0 | halflife.wad |
+| `black` | 32×32 | 5 | 18,432.0 | halflife.wad |
+| `SandRoadTgtB` | 256×256 | 4 | 65,536.0 | cs_dust.wad |
+| `SandWllDoor2` | 192×160 | 1 | 26,464.0 | cs_dust.wad |
+| `+a~fifties_lgt2` | 16×64 | 0 | 0.0 | halflife.wad |
+| `-1Sand` | 128×128 | 0 | 0.0 | cs_dust.wad |
+| `-1csSandWall` | 128×240 | 0 | 0.0 | cs_dust.wad |
+| `-3Sand` | 128×128 | 0 | 0.0 | cs_dust.wad |
+| `SandRoadTgtA` | 256×256 | 0 | 0.0 | cs_dust.wad |
+| `clip` | 16×16 | 0 | 0.0 | halflife.wad |
 
 23 of the 29 external texture slots are referenced by at least one BSP face; six have zero face references. The six zero-face slots are not silently discarded: animation frames, alternate texture slots, and special-purpose textures may still be required by the original asset set or engine behavior.
 
