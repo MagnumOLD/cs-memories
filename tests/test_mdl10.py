@@ -6,7 +6,7 @@ class MdlTests(unittest.TestCase):
     def make_mdl(self, path):
         data = bytearray(HEADER_SIZE)
         struct.pack_into("<4si", data, 0, b"IDST", 10)
-        data[8:72] = b"v_test.mdl".ljust(64, b"\\0")
+        data[8:72] = b"v_test.mdl".ljust(64, bytes([0]))
         texture_table = HEADER_SIZE
         pixels_offset = texture_table + TEXTURE_RECORD.size
         width = height = 2
