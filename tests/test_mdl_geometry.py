@@ -4,11 +4,6 @@ from tools.art_pipeline.mdl_geometry import inspect_mdl_geometry, MdlGeometryErr
 
 class MdlGeometryTests(unittest.TestCase):
     def make_mdl(self, path):
-        data = bytearray(HEADER_SIZE)
-        struct.pack_into("<4si", data, 0, b"IDST", 10)
-        data[8:72] = b"v_fixture.mdl".ljust(64, bytes([0]))
-        # Header counts/offsets.
-        struct.pack_into("<2i", data, 204, 1, HEADER_SIZE)
         bodypart_offset = HEADER_SIZE
         model_offset = bodypart_offset + 76
         mesh_offset = model_offset + 112
@@ -17,18 +12,22 @@ class MdlGeometryTests(unittest.TestCase):
         normal_info_offset = vertex_offset + 36
         normal_offset = normal_info_offset + 3
         command_offset = normal_offset + 36
+        data = bytearray(command_offset + 2 + 3 * 8 + 2)
+        struct.pack_into("<4si", data, 0, b"IDST", 10)
+        data[8:72] = b"v_fixture.mdl".ljust(64, bytes([0]))
+        struct.pack_into("<2i", data, 204, 1, bodypart_offset)
         struct.pack_into("<64siii", data, bodypart_offset, b"body", 1, 1, model_offset)
         struct.pack_into("<64sif10i", data, model_offset, b"model", 0, 10.0,
                          1, mesh_offset, 3, vertex_info_offset, vertex_offset,
                          3, normal_info_offset, normal_offset, 0, 0)
         struct.pack_into("<5i", data, mesh_offset, 1, command_offset, 0, 3, 0)
-        data.extend(bytes([0, 0, 0]))
-        data.extend(struct.pack("<9f", *([0.0] * 9)))
-        data.extend(bytes([0, 0, 0]))
-        data.extend(struct.pack("<9f", *([0.0] * 9)))
-        data.extend(struct.pack("<h", 3))
-        data.extend(struct.pack("<12h", 0,0,0,0, 1,1,16,0, 2,2,16,16))
-        data.extend(struct.pack("<h", 0))
+        data[vertex_info_offset:vertex_info_offset + 3] = bytes([0, 0, 0])
+        struct.pack_into("<9f", data, vertex_offset, *([0.0] * 9))
+        data[normal_info_offset:normal_info_offset + 3] = bytes([0, 0, 0])
+        struct.pack_into("<9f", data, normal_offset, *([0.0] * 9))
+        struct.pack_into("<h", data, command_offset, 3)
+        struct.pack_into("<12h", data, command_offset + 2, 0,0,0,0, 1,1,16,0, 2,2,16,16)
+        struct.pack_into("<h", data, command_offset + 26, 0)
         struct.pack_into("<i", data, 72, len(data))
         path.write_bytes(data)
 
