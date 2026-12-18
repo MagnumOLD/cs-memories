@@ -74,6 +74,89 @@ class MdlGeometryTests(unittest.TestCase):
             self.assertEqual(seq["bounds_max"], [1.0, 2.0, 3.0])
             self.assertEqual(seq["blend_count"], 1)
 
+    def test_decodes_compressed_animation_rle_and_bone_channels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "animated.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            bone_offset = len(data)
+            bone = struct.pack("<32sii6i6f6f", b"root", -1, 0,
+                0, 0, 0, 0, 0, 0,
+                1.0, 2.0, 3.0, 0.0, 0.0, 0.0,
+                0.5, 1.0, 1.0, 0.1, 0.1, 0.1)
+            data.extend(bone)
+            sequence_offset = len(data)
+            descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
+                b"walk".ljust(32, b"\\0"), 30.0,
+                1, 2, 3, 0, 0, 3, 0, 0, 0, 0,
+                0.0, 0.0, 0.0, 0, 0,
+                -1.0, -2.0, -3.0, 1.0, 2.0, 3.0,
+                1, 176, 0, 0, 0.0, 0.0, 0.0, 0.0,
+                -1, 0, 0, 0, 0, 0)
+            data.extend(descriptor)
+            data.extend(struct.pack("<6H", 12, 0, 0, 0, 0, 0))
+            data.extend(struct.pack("<2B2h", 2, 3, 2, 4))
+            struct.pack_into("<2i", data, 140, 1, bone_offset)
+            struct.pack_into("<2i", data, 164, 1, sequence_offset)
+            struct.pack_into("<i", data, 72, len(data))
+            path.write_bytes(data)
+            result = inspect_mdl_geometry(path)
+            animation = result["sequences"][0]["animation"]
+            self.assertEqual(animation["status"], "decoded")
+            bone_frames = animation["decoded_blends"][0]["bones"][0]
+            self.assertEqual(bone_frames["position"][0], [2.0, 3.0, 3.0])
+            self.assertEqual(bone_frames["position"][1], [2.0, 2.0, 2.0])
+            self.assertEqual(bone_frames["rotation"][0], [0.0, 0.0, 0.0])
+
+    def test_rejects_malformed_animation_rle(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad-animation.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            bone_offset = len(data)
+            data.extend(struct.pack("<32sii6i6f6f", b"root", -1, 0,
+                0, 0, 0, 0, 0, 0,
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                1.0, 1.0, 1.0, 1.0, 1.0, 1.0))
+            sequence_offset = len(data)
+            descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
+                b"bad".ljust(32, b"\\0"), 30.0,
+                1, 2, 3, 0, 0, 2, 0, 0, 0, 0,
+                0.0, 0.0, 0.0, 0, 0,
+                -1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
+                1, 176, 0, 0, 0.0, 0.0, 0.0, 0.0,
+                -1, 0, 0, 0, 0, 0)
+            data.extend(descriptor)
+            data.extend(struct.pack("<6H", 12, 0, 0, 0, 0, 0))
+            data.extend(struct.pack("<2B", 0, 2))
+            struct.pack_into("<2i", data, 140, 1, bone_offset)
+            struct.pack_into("<2i", data, 164, 1, sequence_offset)
+            struct.pack_into("<i", data, 72, len(data))
+            path.write_bytes(data)
+            with self.assertRaisesRegex(MdlGeometryError, "invalid animation RLE"):
+                inspect_mdl_geometry(path)
+
+    def test_marks_external_sequence_groups_without_misreading_local_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "external-group.mdl"
+            self.make_mdl(path)
+            data = bytearray(path.read_bytes())
+            sequence_offset = len(data)
+            descriptor = struct.pack("<32sf10i3f2i6f4i2f2f6i",
+                b"external".ljust(32, b"\\0"), 30.0,
+                1, 2, 3, 0, 0, 10, 0, 0, 0, 0,
+                0.0, 0.0, 0.0, 0, 0,
+                -1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
+                1, 176, 0, 0, 0.0, 0.0, 0.0, 0.0,
+                -1, 1, 0, 0, 0, 0)
+            data.extend(descriptor)
+            struct.pack_into("<2i", data, 164, 1, sequence_offset)
+            struct.pack_into("<i", data, 72, len(data))
+            path.write_bytes(data)
+            result = inspect_mdl_geometry(path)
+            self.assertEqual(result["sequences"][0]["animation"]["status"],
+                             "external_sequence_group")
+
     def test_rejects_out_of_range_normal_index(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad-normal.mdl"
