@@ -41,10 +41,11 @@ Three acquired WADs were checked: `halflife.wad`, `decals.wad`, and `cs_dust.wad
 - External face references: **5,226**
 - Matched external face references: **5,226**
 - Unresolved external face references: **0**
+- Per-texture face-mapping consistency errors: **0**
 - External WAD-backed faces: **5,226 / 5,383 (97.1%)**; the remaining 157 faces use embedded texture slots.
 - Unused WAD texture entries across the three archives: **3,351**
 
-The audit is name- and dimension-based. It confirms that each BSP external texture reference resolves to a WAD catalog entry; it does not claim that a modernized derivative exists or that visual landmarks have already been compared.
+The audit is name- and dimension-based. It confirms that each BSP external texture reference resolves to a WAD catalog entry and that per-texture face counts agree with the 5,383 face mappings. It also aggregates polygon area, world-space bounds, and wrapped UV coverage per external texture. It does not claim that a modernized derivative exists or that visual landmarks have already been compared.
 
 ## External texture usage by BSP faces
 
