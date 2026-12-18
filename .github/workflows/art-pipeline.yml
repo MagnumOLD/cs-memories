@@ -45,3 +45,5 @@ jobs:
         run: python -m unittest discover -s tests -v
 
 # Regression coverage: MDL model fidelity gates and finite BSP geometry validation.
+
+# Re-run after fixing the sequence fixture padding.
