@@ -93,6 +93,25 @@ GoldSrc animated texture names use marker characters such as `+0~` and `+a~`. Th
 
 The regression tests cover both animated names, and the BSP↔WAD audit now reports total external face references separately from genuinely unresolved references.
 
+## UV landmark to BSP surface mapping
+
+The seven source-locked landmark manifests contain 12 UV regions. The matcher uses unwrapped BSP texture coordinates and integer repeat-tile offsets, so regions remain traceable even when a face crosses a texture wrap boundary.
+
+- **3 regions matched to actual BSP faces**.
+- **2 regions belong to a declared BSP texture slot with zero face references** (`SandRoadTgtA`).
+- **7 regions belong to WAD textures not referenced by this BSP**.
+- **0 referenced regions failed UV polygon intersection**.
+
+Confirmed surface matches:
+
+| Texture / landmark | BSP face | Repeat tile offset | Landmark coverage | Face world bounds |
+|---|---:|---:|---:|---|
+| `SandRoadTgtB / main-red-graffiti` | 1457 | [-6, -11] | 100% | min [-1728, 2560, 0], max [-1280, 2816, 0] |
+| `SandRoadTgtB / lower-variant-mark` | 1457 | [-6, -11] | 100% | min [-1728, 2560, 0], max [-1280, 2816, 0] |
+| `SandWllDoor2 / no-exit-chalk-mark` | 5061 | [-4, -1] | 100% | min [-2320, -896, 192], max [-2192, -640, 224] |
+
+The two `SandRoadTgtB` landmarks are sampled by the same BSP face. The `SandWllDoor2` chalk mark is sampled by a separate face. These are geometric UV-to-face matches, not proof that the region is visible from a particular player viewpoint; a rendered scene review is still required.
+
 ## Audit artifact
 
 The full JSON evidence (BSP geometry/UV/face mappings, WAD reconciliation, gameplay baseline self-audit, texture catalog and source provenance) is available in [GitHub Actions run 50413168922](https://github.com/MagnumOLD/cs-memories/actions/runs/50413168922). The artifact contains reports only, not the original BSP or WAD binaries.
