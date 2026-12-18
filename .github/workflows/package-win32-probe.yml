@@ -1,0 +1,101 @@
+name: Assemble Windows Win32 compatibility package
+
+on:
+  workflow_dispatch:
+    inputs:
+      xash_run_id:
+        description: "Successful Engine compatibility probe run ID"
+        required: true
+        type: string
+      regamedll_run_id:
+        description: "Successful ReGameDLL compatibility probe run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package-win32:
+    name: Assemble and validate Xash3D + ReGameDLL (Win32)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Download Xash3D Win32 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xash3d-fwgs-windows-win32
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.xash_run_id }}
+          github-token: ${{ github.token }}
+          path: package/xash3d
+
+      - name: Download ReGameDLL Win32 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: regamedll-cs-windows-win32
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.regamedll_run_id }}
+          github-token: ${{ github.token }}
+          path: package/game
+
+      - name: Assemble runtime directory
+        shell: pwsh
+        run: |
+          $client = Join-Path $env:GITHUB_WORKSPACE "package/xash3d"
+          $game = Join-Path $env:GITHUB_WORKSPACE "package/game/cstrike"
+          $target = Join-Path $env:GITHUB_WORKSPACE "package/runtime"
+          if (!(Test-Path (Join-Path $client "xash3d.exe"))) { throw "xash3d.exe is missing from engine artifact" }
+          if (!(Test-Path (Join-Path $game "dlls/mp.dll"))) { throw "cstrike/dlls/mp.dll is missing from GameDLL artifact" }
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Copy-Item -Path (Join-Path $client "*") -Destination $target -Recurse -Force
+          New-Item -ItemType Directory -Force -Path (Join-Path $target "cstrike/dlls") | Out-Null
+          Copy-Item -LiteralPath (Join-Path $game "dlls/mp.dll") -Destination (Join-Path $target "cstrike/dlls/mp.dll")
+          @"
+          Counter-Strike: Memories — Windows Win32 compatibility probe
+          
+          Contents:
+          - Xash3D FWGS client, pinned upstream commit 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
+          - ReGameDLL_CS 5.30.0.814, cstrike/dlls/mp.dll
+          
+          Both components are x86 (PE32 / Intel 80386).
+          This is a technical probe package, not a finished game.
+          It does not contain proprietary Counter-Strike resources from Valve.
+          Runtime loading and gameplay compatibility have not yet been proven.
+          "@ | Set-Content -Encoding utf8 (Join-Path $target "COMPATIBILITY-README.txt")
+
+      - name: Validate package structure and PE architectures
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:GITHUB_WORKSPACE "package/runtime"
+          $required = @("xash3d.exe", "xash.dll", "ref_gl.dll", "filesystem_stdio.dll", "menu.dll", "cstrike/dlls/mp.dll")
+          foreach ($relative in $required) {
+            $path = Join-Path $root $relative
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required package file missing: $relative" }
+          }
+          $binaries = Get-ChildItem $root -Recurse -File | Where-Object { $_.Extension -in @(".exe", ".dll") }
+          foreach ($file in $binaries) {
+            $stream = [System.IO.File]::OpenRead($file.FullName)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              if ($stream.Length -lt 64) { throw "Truncated PE: $($file.FullName)" }
+              $stream.Position = 0x3C
+              $offset = $reader.ReadInt32()
+              if ($offset -lt 64 -or $offset -gt ($stream.Length - 6)) { throw "Invalid PE offset: $($file.FullName)" }
+              $stream.Position = $offset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
+              $machine = $reader.ReadUInt16()
+              if ($machine -ne 0x014C) { throw "Non-x86 binary ($('{0:X4}' -f $machine)): $($file.FullName)" }
+            }
+            finally { $stream.Dispose() }
+          }
+          Write-Host "Validated $($binaries.Count) x86 PE binaries and required runtime files."
+
+      - name: Upload assembled Win32 compatibility package
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-memories-win32-compatibility-probe
+          path: package/runtime
+          if-no-files-found: error
+          retention-days: 14
