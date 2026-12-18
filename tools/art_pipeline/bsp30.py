@@ -37,6 +37,16 @@ def _read_lumps(data: bytes):
         lumps.append(data[offset:offset + length])
     return lumps
 
+def _parse_entities(blob: bytes) -> list[dict[str, str]]:
+    text = blob.split(b"\\0", 1)[0].decode("latin-1", errors="replace")
+    entities = []
+    for block in re.findall(r"\\{([^}]*)\\}", text, flags=re.S):
+        pairs = re.findall(r'"([^"]*)"\\s*"([^"]*)"', block)
+        if pairs:
+            entities.append(dict(pairs))
+    return entities
+
+
 def _entity_wads(blob: bytes) -> list[str]:
     text = blob.split(b"\0", 1)[0].decode("latin-1", errors="replace")
     world = re.search(r"\{([^}]*)\}", text, flags=re.S)
@@ -100,6 +110,22 @@ def inspect_bsp(path: Path) -> dict:
     edges = _records(lumps[LUMP_EDGES], EDGE, "Edge")
     surfedges = [x[0] for x in _records(lumps[LUMP_SURFEDGES], I32, "Surfedge")]
     usage, unresolved, mappings = Counter(), 0, []
+    entities = _parse_entities(lumps[LUMP_ENTITIES])
+    entity_counts = Counter(entity.get("classname", "<unnamed>") for entity in entities)
+    player_spawns, bomb_targets = [], []
+    for entity in entities:
+        classname = entity.get("classname", "")
+        if classname in ("info_player_start", "info_player_deathmatch", "func_bomb_target", "info_bomb_target"):
+            try:
+                origin = [float(value) for value in entity.get("origin", "").split()]
+                if len(origin) == 3 and all(math.isfinite(value) for value in origin):
+                    record = {"classname": classname, "origin": origin}
+                    if classname in ("info_player_start", "info_player_deathmatch"):
+                        player_spawns.append(record)
+                    else:
+                        bomb_targets.append(record)
+            except ValueError:
+                pass
 
     for face_index, face in enumerate(faces):
         plane_index, side, first_edge, edge_count, texinfo_index = face[:5]
@@ -166,6 +192,8 @@ def inspect_bsp(path: Path) -> dict:
         "textures": texture_entries,
         "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
         "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
+        "entity_summary": {"total": len(entities), "class_counts": dict(sorted(entity_counts.items())),
+                           "player_spawns": player_spawns, "bomb_targets": bomb_targets},
         "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized to the embedded texture dimensions; external texture slots remain unresolved.",
         "note": "Read-only structural inspection. No BSP data was changed."
     }
