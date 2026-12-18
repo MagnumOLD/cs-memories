@@ -210,6 +210,8 @@ def main() -> int:
         "landmark_count": result["landmark_count"],
         "matched_landmark_count": result["matched_landmark_count"],
         "unreferenced_texture_landmark_count": result["unreferenced_texture_landmark_count"],
+        "unused_texture_slot_landmark_count": result["unused_texture_slot_landmark_count"],
+        "missing_face_mapping_count": result["missing_face_mapping_count"],
         "unmatched_region_count": result["unmatched_region_count"],
         "output": str(args.out),
     }, indent=2))
