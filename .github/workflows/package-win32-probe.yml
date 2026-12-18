@@ -3,19 +3,15 @@ name: Assemble Windows Win32 compatibility package
 on:
   workflow_dispatch:
     inputs:
-      xash_run_id:
+      engine_run_id:
         description: "Successful Engine compatibility probe run ID"
         required: false
-        default: "50384088619"
+        default: ""
         type: string
-      regamedll_run_id:
-        description: "Successful ReGameDLL compatibility probe run ID"
-        required: false
-        default: "50384399701"
-        type: string
-  push:
-    paths:
-      - ".github/workflows/package-win32-probe.yml"
+  workflow_run:
+    workflows: ["Engine compatibility probe"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
@@ -23,52 +19,19 @@ permissions:
 
 jobs:
   package-win32:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     name: Assemble and validate Xash3D + ReGameDLL (Win32)
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - name: Download Xash3D Win32 artifact
+      - name: Download combined Xash3D + ReGameDLL Win32 artifact
         uses: actions/download-artifact@v4
         with:
           name: xash3d-fwgs-windows-win32
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.xash_run_id || '50384088619' }}
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.engine_run_id }}
           github-token: ${{ github.token }}
-          path: package/xash3d
-
-      - name: Download ReGameDLL Win32 artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: regamedll-cs-windows-win32
-          repository: ${{ github.repository }}
-          run-id: ${{ inputs.regamedll_run_id || '50384399701' }}
-          github-token: ${{ github.token }}
-          path: package/game
-
-      - name: Assemble runtime directory
-        shell: pwsh
-        run: |
-          $client = Join-Path $env:GITHUB_WORKSPACE "package/xash3d"
-          $game = Join-Path $env:GITHUB_WORKSPACE "package/game/cstrike"
-          $target = Join-Path $env:GITHUB_WORKSPACE "package/runtime"
-          if (!(Test-Path (Join-Path $client "xash3d.exe"))) { throw "xash3d.exe is missing from engine artifact" }
-          if (!(Test-Path (Join-Path $game "dlls/mp.dll"))) { throw "cstrike/dlls/mp.dll is missing from GameDLL artifact" }
-          New-Item -ItemType Directory -Force -Path $target | Out-Null
-          Copy-Item -Path (Join-Path $client "*") -Destination $target -Recurse -Force
-          New-Item -ItemType Directory -Force -Path (Join-Path $target "cstrike/dlls") | Out-Null
-          Copy-Item -LiteralPath (Join-Path $game "dlls/mp.dll") -Destination (Join-Path $target "cstrike/dlls/mp.dll")
-          @"
-          Counter-Strike: Memories — Windows Win32 compatibility probe
-          
-          Contents:
-          - Xash3D FWGS client, pinned upstream commit 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
-          - ReGameDLL_CS 5.30.0.814, cstrike/dlls/mp.dll
-          
-          Both components are x86 (PE32 / Intel 80386).
-          This is a technical probe package, not a finished game.
-          It does not contain proprietary Counter-Strike resources from Valve.
-          Runtime loading and gameplay compatibility have not yet been proven.
-          "@ | Set-Content -Encoding utf8 (Join-Path $target "COMPATIBILITY-README.txt")
+          path: package/runtime
 
       - name: Validate package structure and PE architectures
         shell: pwsh
@@ -96,6 +59,22 @@ jobs:
             finally { $stream.Dispose() }
           }
           Write-Host "Validated $($binaries.Count) x86 PE binaries and required runtime files."
+
+      - name: Add compatibility notice
+        shell: pwsh
+        run: |
+          @"
+          Counter-Strike: Memories — Windows Win32 compatibility probe
+
+          Contents:
+          - Xash3D FWGS client, pinned upstream commit 8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c
+          - ReGameDLL_CS 5.30.0.814, cstrike/dlls/mp.dll
+
+          Both components are x86 (PE32 / Intel 80386).
+          This is a technical probe package, not a finished game.
+          It does not contain proprietary Counter-Strike resources from Valve.
+          Runtime loading and gameplay compatibility have not yet been proven.
+          "@ | Set-Content -Encoding utf8 (Join-Path $root "COMPATIBILITY-README.txt")
 
       - name: Upload assembled Win32 compatibility package
         uses: actions/upload-artifact@v4
