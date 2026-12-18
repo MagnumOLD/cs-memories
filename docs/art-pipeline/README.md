@@ -77,3 +77,13 @@ The BSP inspector records face polygons, world-space vertex positions, texinfo-d
 The MDL texture inspector supports embedded 8-bit indexed textures with a 256-color palette. The geometry inspector decodes bodypart/model/mesh tables, triangle strip/fan streams, per-corner UVs, raw model-space vertex coordinates, bone hierarchy/channel data, and hitbox bounds. It explicitly records that no rescaling, normalization, or axis conversion is applied. Sequence/animation records, attachments, and external T.mdl pairing are not yet decoded. Both tools are read-only.
 
 All tools preserve original source files. No proprietary game assets are stored in this public repository.
+
+
+Reconcile a BSP texture catalog against all extracted WAD3 reports:
+```sh
+python -m tools.art_pipeline.audit_wad_catalog work/reports/de_dust2-bsp.json \
+  work/reports/halflife.json work/reports/decals.json work/reports/cs_dust.json \
+  --json work/reviews/de_dust2-wad-audit.json
+```
+
+The reconciliation is case-insensitive and reports matched, missing, and unused texture names, duplicate names across WADs, dimension conflicts, and unnamed external BSP slots. It does not infer pixel identity or asset rights from a name match. The tool exits non-zero when required BSP textures remain unresolved or dimensions conflict.
