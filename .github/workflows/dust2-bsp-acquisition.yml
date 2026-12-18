@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - ".github/workflows/dust2-bsp-acquisition.yml"
+      - "tools/art_pipeline/bsp30.py"
+      - "tools/art_pipeline/audit_wad_catalog.py"
+      - "tools/art_pipeline/audit_bsp_gameplay.py"
+      - "tools/art_pipeline/texture_catalog.py"
+      - "docs/art-pipeline/de_dust2-baseline-invariants.json"
 
 permissions:
   actions: read
