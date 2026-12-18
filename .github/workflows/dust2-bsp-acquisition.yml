@@ -9,7 +9,10 @@ on:
       - "tools/art_pipeline/audit_wad_catalog.py"
       - "tools/art_pipeline/audit_bsp_gameplay.py"
       - "tools/art_pipeline/texture_catalog.py"
+      - "tools/art_pipeline/match_uv_landmarks.py"
+      - "tests/test_match_uv_landmarks.py"
       - "docs/art-pipeline/de_dust2-baseline-invariants.json"
+      - "docs/art-pipeline/landmarks/de_dust2/**"
 
 permissions:
   actions: read
@@ -103,15 +106,28 @@ jobs:
             --report work/dust2-wads/reports/cs_dust.json \
             --max-hamming 4 --out "$reports/dust2-texture-catalog.json"
           catalog_status=$?
+
+          python -m tools.art_pipeline.match_uv_landmarks \
+            "$reports/de_dust2-original.json" \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandRoadTgt.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandRoadTgtA.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandRoadTgtB.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandWllDoor2.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandWllWndw2.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/SandWllWndw3.json \
+            --manifest docs/art-pipeline/landmarks/de_dust2/csSandWall2.json \
+            --out "$reports/de_dust2-landmark-surface-matches.json"
+          landmark_status=$?
           set -e
 
           {
             echo "wad_audit_exit=$wad_status"
             echo "baseline_gameplay_self_audit_exit=$gameplay_status"
             echo "texture_catalog_exit=$catalog_status"
+            echo "landmark_surface_match_exit=$landmark_status"
           } | tee "$reports/audit-exit-status.txt"
 
-          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 ]]; then
+          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 ]]; then
             echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
             exit 1
           fi
