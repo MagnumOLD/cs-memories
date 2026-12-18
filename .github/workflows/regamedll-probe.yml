@@ -95,6 +95,7 @@ jobs:
             $exportOffset = & $rvaToOffset $exportRva
             $stream.Position = $exportOffset + 24
             $nameCount = $reader.ReadUInt32()
+            $stream.Position = $exportOffset + 32
             $namesRva = $reader.ReadUInt32()
             if ($nameCount -eq 0 -or $nameCount -gt 10000) { throw "Invalid PE export name count: $nameCount" }
             $namesOffset = & $rvaToOffset $namesRva
