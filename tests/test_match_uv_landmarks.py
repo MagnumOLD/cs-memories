@@ -55,6 +55,18 @@ class UvLandmarkSurfaceMatchTests(unittest.TestCase):
         self.assertEqual(result["landmarks"][0]["status"], "texture_not_referenced")
         self.assertEqual(result["unreferenced_texture_landmark_count"], 1)
 
+    def test_distinguishes_declared_but_unused_texture_slot(self):
+        bsp = {
+            "textures": [{"index": 39, "name": "WALL", "face_reference_count": 0}],
+            "face_texture_mappings": []
+        }
+        result = match_uv_landmarks(bsp, [manifest()])
+        item = result["landmarks"][0]
+        self.assertEqual(item["status"], "texture_slot_unused")
+        self.assertEqual(item["bsp_texture_slot_index"], 39)
+        self.assertEqual(item["bsp_slot_face_reference_count"], 0)
+        self.assertEqual(result["unused_texture_slot_landmark_count"], 1)
+
     def test_reports_referenced_texture_without_landmark_surface_overlap(self):
         bsp = {"face_texture_mappings": [face(4, coords=[
             (0, 0), (10, 0), (10, 10), (0, 10)
