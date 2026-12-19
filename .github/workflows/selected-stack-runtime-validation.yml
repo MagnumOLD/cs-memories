@@ -1,0 +1,251 @@
+name: Selected stack Windows x64 runtime validation
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Download pinned upstream packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path artifacts, engine, client | Out-Null
+          Invoke-WebRequest 'https://github.com/FWGS/xash3d-fwgs/releases/download/continuous/xash3d-fwgs-win32-amd64.7z' -OutFile 'artifacts/xash3d.7z'
+          Invoke-WebRequest 'https://github.com/FWGS/cs16-client/releases/download/continuous/CS16Client-Windows-x64.zip' -OutFile 'artifacts/cs16client.zip'
+          $checks = @(
+            @{ Path = 'artifacts/xash3d.7z'; Expected = 'c11dc8c8d9f07c7d00ec222b642bc855775e20ee316f0bce1f18f44aaf46caf3' },
+            @{ Path = 'artifacts/cs16client.zip'; Expected = '05f2be6011dc9b817239dd04e1de68f33d5a7917217f0532635ac143186d81d0' }
+          )
+          foreach ($item in $checks) {
+            $actual = (Get-FileHash $item.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "$($item.Path) SHA256=$actual"
+            if ($actual -ne $item.Expected) { throw "SHA-256 mismatch: $($item.Path)" }
+          }
+
+      - name: Extract and inspect package contents
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          if (-not $sevenZip) {
+            choco install 7zip --no-progress -y
+            $sevenZip = Get-Command 'C:\Program Files\7-Zip\7z.exe'
+          }
+          & $sevenZip.Source x artifacts/xash3d.7z "-o$PWD/engine" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Xash3D archive extraction failed' }
+          Expand-Archive -LiteralPath artifacts/cs16client.zip -DestinationPath client -Force
+          robocopy client engine /E /NFL /NDL /NJH /NJS /NP | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw 'Merging CS16Client package failed' }
+          $LASTEXITCODE = 0
+          Get-ChildItem engine -Recurse -File | Select-Object FullName,Length | Format-Table -AutoSize
+          $bins = Get-ChildItem engine -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll' }
+          if (-not $bins) { throw 'No executable or DLL files found in merged package' }
+          foreach ($file in $bins) {
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $($file.FullName)" }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length) { throw "Invalid PE header: $($file.FullName)" }
+            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) { throw "Non-AMD64 binary ($('{0:X4}' -f $machine)): $($file.FullName)" }
+            Write-Host ("AMD64 OK: {0}" -f $file.FullName)
+          }
+          $engines = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -in 'xash3d.exe','xashds.exe' }
+          if (-not $engines) { throw 'No Xash3D Windows executable found in the pinned archive' }
+          $engines | Select-Object FullName | Format-Table -AutoSize
+
+      - name: Obtain official game data for isolated runtime test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile steamcmd.zip
+          Expand-Archive steamcmd.zip steamcmd -Force
+          New-Item -ItemType Directory -Force -Path hlds | Out-Null
+          & "$PWD/steamcmd/steamcmd.exe" +force_install_dir "$PWD/hlds" +login anonymous +app_update 90 validate +quit
+          $steamExitCode = $LASTEXITCODE
+          Write-Host "SteamCMD process exit code: $steamExitCode"
+          Get-ChildItem hlds -Force | Select-Object Mode,Name,Length | Format-Table -AutoSize
+          if (-not (Test-Path 'hlds/valve') -or -not (Test-Path 'hlds/cstrike')) {
+            Get-ChildItem hlds -Directory | Select-Object Name | Format-Table
+            throw 'SteamCMD app 90 did not provide both valve and cstrike resource directories'
+          }
+          # SteamCMD's self-updater exits with code 7 after a successful app install; the verified files are authoritative.
+          $LASTEXITCODE = 0
+          # Add official assets without overwriting CS16Client runtime metadata such as liblist.gam.
+          foreach ($game in @('valve','cstrike')) {
+            $sourceRoot = (Resolve-Path "hlds/$game").Path
+            $targetRoot = Join-Path (Resolve-Path 'engine').Path $game
+            New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
+            $added = 0
+            $preserved = 0
+            foreach ($file in (Get-ChildItem -LiteralPath $sourceRoot -Recurse -File)) {
+              if ($file.Extension -match '^\.(dll|exe|so|dylib)$') { continue }
+              $relative = [IO.Path]::GetRelativePath($sourceRoot, $file.FullName)
+              $destination = Join-Path $targetRoot $relative
+              if (Test-Path -LiteralPath $destination) { $preserved++; continue }
+              $parent = Split-Path -Parent $destination
+              if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+              Copy-Item -LiteralPath $file.FullName -Destination $destination
+              $added++
+            }
+            Write-Host "$game original assets added=$added; existing CS16Client files preserved=$preserved"
+          }
+          if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'CS16Client liblist.gam missing after merge' }
+          Write-Host '--- Active CS16Client liblist.gam ---'
+          Get-Content 'engine/cstrike/liblist.gam' | Write-Host
+          if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
+
+      - name: Launch the CS16Client game client on Dust2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
+          if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
+          $engineDir = Split-Path $engineExe.FullName
+          $runtimeLog = Join-Path $engineDir 'engine.log'
+          # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
+          # -toconsole starts with the console open; +map keeps the requested map launch.
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-toconsole','+map','de_dust2','+cl_showpos','1')
+          Write-Host "Launching documented main executable: $($engineExe.FullName)"
+          Write-Host "Working directory: $engineDir"
+          Write-Host "Arguments: $($runtimeArgs -join ' ')"
+          Remove-Item -LiteralPath $runtimeLog -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $engineExe.FullName -ArgumentList $runtimeArgs -WorkingDirectory $engineDir -PassThru
+          $deadline = [DateTime]::UtcNow.AddSeconds(90)
+          $loaded = $false
+          while ([DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Seconds 2
+            if (Test-Path -LiteralPath $runtimeLog) {
+              $logText = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+              $gameDllLoaded = $logText -match 'Dll loaded for game "Counter-Strike"'
+              $mapSpawned = $logText -match 'Spawn Server: de_dust2'
+              $levelLoaded = $logText -match 'level loaded'
+              if ($gameDllLoaded -and $mapSpawned -and $levelLoaded) {
+                $loaded = $true
+                break
+              }
+            }
+            $p.Refresh()
+            if ($p.HasExited) {
+              Write-Host "Client process exited with code $($p.ExitCode)"
+              break
+            }
+          }
+          if ($loaded -and -not $p.HasExited) {
+            # Attempt a genuine desktop capture of the running game window.
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GameWindowCapture {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+          }
+          '@
+            $p.Refresh()
+            $hwnd = $p.MainWindowHandle
+            if ($hwnd -ne [IntPtr]::Zero) {
+              [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              Start-Sleep -Seconds 8
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+              $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+              try {
+                $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+                $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
+                $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
+              # The console is already open because the engine was started with -toconsole.
+              # Do not toggle it with a guessed keyboard-layout key or re-set sv_cheats:
+              # Xash3D automatically sets sv_cheats=1 when host.developer is nonzero.
+              [System.Windows.Forms.SendKeys]::SendWait('noclip{ENTER}')
+              Start-Sleep -Milliseconds 700
+              $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+              if ($currentLog -notmatch 'ucmd->noclip\(\)') { throw 'The engine log did not confirm noclip activation.' }
+              [System.Windows.Forms.SendKeys]::SendWait('toggleconsole{ENTER}')
+              Start-Sleep -Milliseconds 700
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              # noclip is now confirmed active; inject movement into the focused game.
+              Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GameKeyboardInput {
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+            public static void Hold(byte key, int milliseconds) {
+              keybd_event(key, 0, 0, UIntPtr.Zero);
+              System.Threading.Thread.Sleep(milliseconds);
+              keybd_event(key, 0, 2, UIntPtr.Zero);
+            }
+          }
+          '@
+              foreach ($waypoint in @(
+                @{ Name = 'waypoint-w'; Key = 0x57; Ms = 1800 },
+                @{ Name = 'waypoint-d'; Key = 0x44; Ms = 900 },
+                @{ Name = 'waypoint-w2'; Key = 0x57; Ms = 1800 }
+              )) {
+                [GameKeyboardInput]::Hold([byte]$waypoint.Key, [int]$waypoint.Ms)
+                Start-Sleep -Seconds 2
+                $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics2 = [System.Drawing.Graphics]::FromImage($bitmap2)
+                try {
+                  $graphics2.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
+                  $bitmap2.Save($waypointShot, [System.Drawing.Imaging.ImageFormat]::Png)
+                  Write-Host "Captured $($waypoint.Name): $waypointShot"
+                } finally {
+                  $graphics2.Dispose()
+                  $bitmap2.Dispose()
+                }
+              }
+              } finally {
+                $graphics.Dispose()
+                $bitmap.Dispose()
+              }
+            } else {
+              Write-Warning 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
+            }
+          }
+          if (Test-Path -LiteralPath $runtimeLog) {
+            Write-Host '--- Xash3D client engine.log ---'
+            Get-Content -LiteralPath $runtimeLog | Write-Host
+          } else {
+            Write-Host 'Xash3D did not create engine.log'
+          }
+          $p.Refresh()
+          if (-not $p.HasExited) {
+            Write-Host 'Client remains running after the startup window; stopping it after collecting evidence.'
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            $p.WaitForExit()
+          }
+          Write-Host "Xash3D client final exit code: $($p.ExitCode)"
+          if (-not $loaded) { throw 'The normal CS16Client launch did not prove Counter-Strike GameDLL initialization and Dust2 level load; inspect engine.log.' }
+          Write-Host 'PASS: normal Xash3D client launch initialized Counter-Strike and loaded de_dust2.'
+          Write-Host 'NOTE: this headless CI check proves client runtime/map initialization, not interactive visual/input acceptance.'
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selected-stack-windows-x64-evidence
+          path: |
+            xash-runtime.stdout.log
+            xash-runtime.stderr.log
+            xash-help.txt
+            xash-help.stderr.txt
+            steamcmd/logs
+            engine/**/*.log
+            engine/**/liblist.gam
+            screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
