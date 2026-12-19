@@ -211,19 +211,6 @@ jobs:
             exit 1
           fi
           chmod +x "$root/xash3d"
-          mkdir -p "$root/ci-bin"
-          cat > "$root/ci-bin/zenity" <<'EOF'
-          #!/usr/bin/env bash
-          if [[ "${1:-}" == "--version" ]]; then
-            echo "zenity CI diagnostic shim"
-            exit 0
-          fi
-          printf 'SDL_MESSAGEBOX_DIAGNOSTIC zenity_args:' >&2
-          printf ' %q' "$@" >&2
-          printf '\n' >&2
-          exit 1
-          EOF
-          chmod +x "$root/ci-bin/zenity"
           if [[ ! -f "$root/cstrike/dlls/cs_amd64.so" ]]; then
             echo "ReGameDLL Linux x64 missing: $root/cstrike/dlls/cs_amd64.so" | tee -a "$log"
             exit 1
@@ -251,7 +238,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 strace -ff -o "$root/xash3d.strace" -e trace=process,file,write timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2
+            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
@@ -263,14 +250,20 @@ jobs:
             fi
           done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
+          echo "runtime_command=./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2" | tee -a "$log"
           shopt -s nullglob
           trace_files=("$root"/xash3d.strace*)
           echo "strace_file_count=${#trace_files[@]}" | tee -a "$log"
           if (( ${#trace_files[@]} > 0 )); then
             echo "===== Xash3D syscall diagnostics (all per-process traces) =====" >> "$log"
-            grep -hE 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp|write[(].*(SDL|Xash|Error|error|failed|Failed)' "${trace_files[@]}" | tail -800 >> "$log" || true
+            grep -hE 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp|write[(].*(SDL|Xash|Error|error|failed|Failed)' "${trace_files[@]}" | tail -1600 >> "$log" || true
+            for trace_file in "${trace_files[@]}"; do
+              echo "===== FULL TRACE: $(basename "$trace_file") =====" >> "$log"
+              tail -n 2000 "$trace_file" >> "$log"
+            done
           else
             echo "ERROR: strace produced no trace files." | tee -a "$log"
+            exit 1
           fi
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
@@ -278,6 +271,9 @@ jobs:
           done < <(find "$root" -type f \( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \) -print)
           cat "$log"
 
+          if [[ "$runtime_status" -eq 0 ]]; then
+            echo "Xash3D exited cleanly before the smoke-test timeout; this is not evidence of a running engine." | tee -a "$log"
+          fi
           if [[ "$runtime_status" -ne 0 && "$runtime_status" -ne 124 ]]; then
             echo "Xash3D exited with an unexpected status: $runtime_status." >&2
             exit 1
