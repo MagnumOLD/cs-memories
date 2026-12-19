@@ -169,9 +169,9 @@ jobs:
           {
             echo "Runtime root: $root"
             echo "Runtime package file listing:"
-            find "$root" -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort | head -100
+            find "$root" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort | head -100
             echo "WAD acquisition file listing:"
-            find work/dust2-wads -maxdepth 2 -type f -printf '%P %s bytes\\n' | sort | head -100
+            find work/dust2-wads -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -100
           } >> "$log"
           mkdir -p "$root/cstrike/maps" "$root/valve"
           cp work/dust2-bsp/input/de_dust2.bsp "$root/cstrike/maps/de_dust2.bsp"
