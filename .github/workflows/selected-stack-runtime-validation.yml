@@ -177,7 +177,8 @@ jobs:
               }
               Start-Sleep -Seconds 8
               Save-GameFrame '00-initial-live-frame'
-              # Use real W-key input against the focused game window; no console movement, noclip or teleport.
+              # One continuous 30-minute search session. Capture evidence during the same process;
+              # do not terminate/relaunch between route corrections or observation intervals.
               Add-Type @'
           using System;
           using System.Runtime.InteropServices;
@@ -191,17 +192,63 @@ jobs:
             }
           }
           '@
+              function Set-Key([int]$vk, [bool]$down) {
+                [void][GameKeyboardInput]::Key([uint16]$vk, -not $down)
+              }
+              function Hold-Key([int]$vk, [int]$seconds) {
+                Set-Key $vk $true
+                Start-Sleep -Seconds $seconds
+                Set-Key $vk $false
+              }
+              function Save-SearchFrame([int]$index, [string]$phase) {
+                [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+                Start-Sleep -Milliseconds 250
+                $path = Join-Path $PWD ("screenshots/search-{0:D3}-{1}.png" -f $index, $phase)
+                $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                try {
+                  $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+                } finally { $graphics.Dispose(); $bitmap.Dispose() }
+                Write-Host "SEARCH_FRAME index=$index phase=$phase file=$path"
+              }
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              Start-Sleep -Milliseconds 500
-              $down = [GameKeyboardInput]::Key(0x57, $false)
-              Start-Sleep -Seconds 8
-              $up = [GameKeyboardInput]::Key(0x57, $true)
-              @("W_KEYDOWN_SENDINPUT=$down","W_KEYUP_SENDINPUT=$up","NO_NOCLIP_OR_TELEPORT=true") | Set-Content -LiteralPath 'movement-input.txt' -Encoding ascii
-              Start-Sleep -Seconds 2
-              Save-GameFrame '01-after-normal-player-movement'
-              Start-Sleep -Seconds 3
-              Save-GameFrame '02-walked-position-check'
-              Write-Host "Ordinary W-key input sent: keydown=$down keyup=$up; captured post-movement frames."
+              Start-Sleep -Milliseconds 700
+              Save-SearchFrame 0 'spawn'
+              $sessionStart = [DateTime]::UtcNow
+              $sessionEnd = $sessionStart.AddMinutes(30)
+              $frame = 1
+              $phase = 0
+              # Search uses only ordinary player input: forward/back, strafing and turning.
+              # No noclip, teleport, origin/angle edits, or jumping onto props.
+              while ([DateTime]::UtcNow -lt $sessionEnd -and -not $p.HasExited) {
+                [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+                switch ($phase % 8) {
+                  0 { Hold-Key 0x57 7; Hold-Key 0x25 2 } # forward, turn left
+                  1 { Hold-Key 0x57 7; Hold-Key 0x27 2 } # forward, turn right
+                  2 { Hold-Key 0x41 5; Hold-Key 0x57 5 } # left strafe, forward
+                  3 { Hold-Key 0x44 5; Hold-Key 0x57 5 } # right strafe, forward
+                  4 { Hold-Key 0x53 5; Hold-Key 0x25 2 } # back away, turn left
+                  5 { Hold-Key 0x57 8; Hold-Key 0x27 2 } # forward, turn right
+                  6 { Hold-Key 0x41 4; Hold-Key 0x57 6 } # left arc
+                  7 { Hold-Key 0x44 4; Hold-Key 0x57 6 } # right arc
+                }
+                if (($phase % 2) -eq 1) {
+                  Save-SearchFrame $frame ("phase-" + $phase)
+                  $frame++
+                }
+                $phase++
+                $p.Refresh()
+              }
+              foreach ($vk in @(0x57,0x53,0x41,0x44,0x25,0x27)) { Set-Key $vk $false }
+              Save-SearchFrame $frame 'session-end'
+              @(
+                "SEARCH_SESSION_MINUTES=$([Math]::Round(([DateTime]::UtcNow - $sessionStart).TotalMinutes,2))"
+                "SEARCH_PHASES=$phase"
+                "SEARCH_FRAMES=$frame"
+                "NO_NOCLIP_OR_TELEPORT=true"
+              ) | Set-Content -LiteralPath 'movement-input.txt' -Encoding ascii
+              Write-Host "Continuous search session finished: phases=$phase frames=$frame"
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
               Add-Type -AssemblyName System.Drawing
