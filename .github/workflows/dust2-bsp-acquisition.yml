@@ -629,6 +629,10 @@ jobs:
               nm -D "$binary" 2>&1 | grep -Ei 'KeyValuesSystem|KeyValues|CreateInterface|VGui_Probe' || true
             done
           } | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-keyvalues-symbol-audit.txt"
+          {
+            echo "===== KeyValues interface pointer references ====="
+            objdump -drwC "$root_i386/cstrike/cl_dlls/client.so" 2>&1 | grep -B 8 -A 10 -Ei 'g_pKeyValuesInterface|22e2e0|keyvalues\(\)' || true
+          } | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-keyvalues-xrefs.txt"
           client_log="$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-client-i386-render.log"
           screenshot="$root_i386/cstrike/scrshots/de_dust2_shot0000.png"
           rm -f "$screenshot"
@@ -668,7 +672,9 @@ jobs:
                     -ex "bt full" \
                     -ex "info registers" \
                     -ex "disassemble /r _ZN9KeyValuesnwEj" \
-                    -ex "info functions KeyValuesSystem" \
+                    -ex "disassemble /r _Z9keyvaluesv" \
+                    -ex "p/x g_pKeyValuesInterface" \
+                    -ex "info address g_pKeyValuesInterface" \
                     -ex "info sharedlibrary" \
                     -ex 'x/24i $eip' \
                     -ex "info proc mappings" \
