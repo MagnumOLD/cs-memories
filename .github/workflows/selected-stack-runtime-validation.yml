@@ -70,12 +70,16 @@ jobs:
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
           $clientCommands.Add('cmd jointeam 2')
-          # Retry the appearance command after short server-frame gaps; avoid the auto-select timeout.
-          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
+          # The VGUI appearance menu is server state; retry joinclass after it opens.
+          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('cmd joinclass 3')
+          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('cmd joinclass 3')
+          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('joinclass 3')
-          for ($i = 0; $i -lt 30; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 20; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
           $clientCommands.Add('cl_forwardspeed 250')
@@ -90,18 +94,18 @@ jobs:
           # points toward the BSP-measured billboard platform at (-448,3456,128).
           $clientCommands.Add('+back')
           $clientCommands.Add('+moveright')
-          for ($i = 0; $i -lt 59; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 66; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-back')
           $clientCommands.Add('-moveright')
           $clientCommands.Add('+moveup')
-          for ($i = 0; $i -lt 11; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 8; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-moveup')
           $clientCommands.Add('+right')
           for ($i = 0; $i -lt 6; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-right')
-          $clientCommands.Add('+lookup')
-          for ($i = 0; $i -lt 38; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-lookup')
+          $clientCommands.Add('+lookdown')
+          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-lookdown')
           $clientCommands.Add('viewpos')
           $clientCommands.Add('ent_list player')
           $clientCommands.Add('ent_info 1')
@@ -216,9 +220,7 @@ jobs:
               }
               Start-Sleep -Seconds 8
               Save-GameFrame '00-class-menu-before-confirm'
-              # Move over the SAS row and send a double click plus Enter through the game window message queue.
-              Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class NativeVguiConfirm { [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left,Top,Right,Bottom; } [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X,Y; } [DllImport("user32.dll",SetLastError=true)] public static extern bool GetClientRect(IntPtr hWnd,out RECT rect); [DllImport("user32.dll",SetLastError=true)] public static extern bool ClientToScreen(IntPtr hWnd,ref POINT point); [DllImport("user32.dll",SetLastError=true)] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll",SetLastError=true)] public static extern IntPtr SendMessage(IntPtr hWnd,uint msg,IntPtr wParam,IntPtr lParam); public static void ConfirmSas(IntPtr hWnd) { RECT r; if(!GetClientRect(hWnd,out r)) throw new Exception("GetClientRect failed"); int x=(int)((r.Right-r.Left)*0.268), y=(int)((r.Bottom-r.Top)*0.451); POINT p=new POINT{X=x,Y=y}; if(!ClientToScreen(hWnd,ref p)) throw new Exception("ClientToScreen failed"); SetCursorPos(p.X,p.Y); IntPtr lp=(IntPtr)((y<<16)|(x&0xffff)); SendMessage(hWnd,0x0200,IntPtr.Zero,lp); SendMessage(hWnd,0x0201,(IntPtr)1,lp); SendMessage(hWnd,0x0202,IntPtr.Zero,lp); SendMessage(hWnd,0x0201,(IntPtr)1,lp); SendMessage(hWnd,0x0202,IntPtr.Zero,lp); SendMessage(hWnd,0x0100,(IntPtr)0x0D,(IntPtr)0x001C0001); SendMessage(hWnd,0x0101,(IntPtr)0x0D,new IntPtr(unchecked((int)0xC01C0001))); } }'
-              [NativeVguiConfirm]::ConfirmSas($hwnd)
+              # Selection is driven by delayed server commands in the client config; do not synthesize GUI clicks.
               Start-Sleep -Seconds 12
               Save-GameFrame '01-at-a-long-advertisement'
               Start-Sleep -Seconds 5
