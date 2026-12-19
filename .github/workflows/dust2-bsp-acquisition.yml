@@ -227,6 +227,13 @@ jobs:
             ldd "$root/libxash.so" || true
             echo "Xash3D renderer library dependencies:"
             ldd "$root/libref_gl.so" || true
+            echo "Exported engine entry points:"
+            nm -D --defined-only "$root/libxash.so" | grep -E 'Host_Main|Host_Shutdown' || true
+            echo "Launcher and engine ELF metadata:"
+            readelf -h "$root/xash3d" | grep -E 'Class:|Machine:|Type:'
+            readelf -Ws "$root/libxash.so" | grep -E 'Host_Main|Host_Shutdown' || true
+            echo "Dedicated engine candidates:"
+            find "$root" -maxdepth 2 -type f \( -name 'libxash_ded.so' -o -name 'xash3d_ded' \) -print
             echo "Xash3D command-line help:"
             (cd "$root" && LD_LIBRARY_PATH="$root" ./xash3d -help); help_status=$?
             echo "xash3d_help_exit_code=$help_status"
@@ -238,7 +245,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -dev 4 -console -log -condebug -windowed -w 800 -h 600 -nosound +map de_dust2
+            env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2 +quit
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
@@ -250,7 +257,7 @@ jobs:
             fi
           done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          echo "runtime_command=./xash3d -game cstrike -dev 4 -console -log -condebug -windowed -w 800 -h 600 -nosound +map de_dust2" | tee -a "$log"
+          echo "runtime_command=./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2 +quit" | tee -a "$log"
           shopt -s nullglob
           trace_files=("$root"/xash3d.strace*)
           echo "strace_file_count=${#trace_files[@]}" | tee -a "$log"
