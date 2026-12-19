@@ -725,6 +725,122 @@ jobs:
           echo "i386_client_missing_model_or_sprite_count=$client_missing_count" | tee -a "$client_log"
           echo "Original 32-bit CS client module loaded and rendered a non-blank Dust2 frame. Screenshot stayed ephemeral and was not published."
 
+      - name: Build temporary i386 GoldSrc client harness
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$GITHUB_WORKSPACE/work/xash3d-fwgs-linux-i386"
+          source="$GITHUB_WORKSPACE/work/hlsdk-portable"
+          build="$GITHUB_WORKSPACE/work/hlsdk-portable/build-i386"
+          stage="$GITHUB_WORKSPACE/work/i386-harness-stage"
+          reports="$GITHUB_WORKSPACE/work/dust2-bsp/reports"
+          mkdir -p "$reports"
+          sudo apt-get update
+          sudo apt-get install -y g++-multilib
+          {
+            cmake -S "$source" -B "$build" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX="$stage" \
+              -DBUILD_CLIENT=ON -DBUILD_SERVER=OFF \
+              -D64BIT=OFF -DGOLDSOURCE_SUPPORT=ON -DUSE_STATIC_FREEVGUI=ON \
+              -DGAMEDIR=cstrike -DCLIENT_INSTALL_DIR=cl_dlls \
+              -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 \
+              -DCMAKE_SHARED_LINKER_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32
+            cmake --build "$build" --parallel 2
+            cmake --install "$build"
+          } 2>&1 | tee "$reports/de_dust2-client-i386-harness-build.log"
+          client="$stage/cstrike/cl_dlls/client.so"
+          test -s "$client"
+          readelf -h "$client" | grep -q 'Class:.*ELF32'
+          readelf -h "$client" | grep -q 'Machine:.*Intel 80386'
+          if LD_LIBRARY_PATH="$root" ldd "$client" 2>&1 | grep -q 'not found'; then
+            LD_LIBRARY_PATH="$root" ldd "$client" >&2 || true
+            exit 1
+          fi
+          original="$root/cstrike/cl_dlls/client.so"
+          cp "$original" "$original.original"
+          cp "$client" "$original"
+          echo "Temporary i386 HLSDK client staged: $(sha256sum "$client" | awk '{print $1}')" | tee "$reports/de_dust2-client-i386-harness-build-status.txt"
+          echo "Original client.so backed up inside the ephemeral runner; it will be restored after the renderer probe." | tee -a "$reports/de_dust2-client-i386-harness-build-status.txt"
+
+      - name: Render Dust2 with temporary i386 HLSDK client harness
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$GITHUB_WORKSPACE/work/xash3d-fwgs-linux-i386"
+          reports="$GITHUB_WORKSPACE/work/dust2-bsp/reports"
+          client_log="$reports/de_dust2-client-i386-harness-render.log"
+          screenshot="$root/cstrike/scrshots/_shot0000.png"
+          if [[ ! -s "$root/cstrike/cl_dlls/client.so.original" ]]; then
+            echo "i386 harness build did not stage a temporary client module; see build log." | tee "$reports/de_dust2-client-i386-harness-render-status.txt"
+            exit 0
+          fi
+          set -- -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +fps_max 30 +map de_dust2
+          for _ in {1..2}; do set -- "$@" +wait; done
+          set -- "$@" +screenshot +r_info
+          set +e
+          xvfb-run -a -s "-screen 0 1280x720x24" \
+            env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
+              SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+              strace -ff -s 256 -o "$root/client-i386-harness.strace" -e trace=open,openat,execve \
+              timeout --signal=TERM --kill-after=5s 20s \
+              ./xash3d "$@" > "$client_log" 2>&1
+          client_status=$?
+          set -e
+          echo "i386 renderer process exit status: $client_status" | tee "$reports/de_dust2-client-i386-harness-render-status.txt"
+          if [[ "$client_status" -ne 0 && "$client_status" -ne 124 && "$client_status" -ne 137 ]]; then
+            cat "$client_log"
+            exit 1
+          fi
+          for marker in "GL_VENDOR:" "GL_RENDERER:" "GL_VERSION:" "Spawn Server: de_dust2" "level loaded at" "client connected"; do
+            if ! grep -Fq "$marker" "$client_log"; then
+              echo "Missing i386 renderer marker: $marker" | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+              exit 1
+            fi
+          done
+          if [[ ! -s "$screenshot" ]]; then
+            echo "i386 client did not produce the requested screenshot." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+            exit 1
+          fi
+          python - "$client_log" <<'PY'
+          import sys
+          from pathlib import Path
+          log = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          level_loaded = log.find("level loaded at")
+          screenshot_written = log.find("Write scrshots/_shot0000.png")
+          if level_loaded < 0 or screenshot_written < level_loaded:
+              raise SystemExit("i386 screenshot was not captured after Dust2 finished loading")
+          PY
+          if ! grep -hEq 'open(at)?[(].*cstrike/cl_dlls/client[.]so.*[)] = [0-9]+' "$root"/client-i386-harness.strace*; then
+            echo "i386 Xash3D did not open the temporary client.so." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+            exit 1
+          fi
+          if ! grep -hEq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*[)] = [0-9]+' "$root"/client-i386-harness.strace*; then
+            echo "i386 client did not open the approved Dust2 BSP." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+            exit 1
+          fi
+          python - "$screenshot" <<'PY'
+          import sys
+          from PIL import Image, ImageStat
+          image = Image.open(sys.argv[1]).convert("RGB")
+          if image.size != (1280, 720):
+              raise SystemExit(f"unexpected i386 screenshot size: {image.size}")
+          colors = image.getcolors(maxcolors=2_000_000)
+          if colors is None or len(colors) < 64:
+              raise SystemExit("i386 screenshot has insufficient color variation")
+          if max(ImageStat.Stat(image).stddev) < 8:
+              raise SystemExit("i386 screenshot appears blank or nearly uniform")
+          print(f"i386 screenshot verified: {image.size}, {len(colors)} unique colors")
+          PY
+          python -m tools.art_pipeline.audit_runtime_missing_assets "$client_log" --json "$reports/de_dust2-client-i386-harness-missing-assets.json"
+          sha256sum "$screenshot" | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+          rm -f "$screenshot"
+          rm -f "$root/cstrike/cl_dlls/client.so"
+          mv "$root/cstrike/cl_dlls/client.so.original" "$root/cstrike/cl_dlls/client.so"
+          echo "i386 generic client renderer smoke passed. This is not the original CS client." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+
       - name: Upload source audit reports only (never the BSP or WAD binaries)
         if: always()
         uses: actions/upload-artifact@v4
