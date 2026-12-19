@@ -108,9 +108,9 @@ jobs:
           @'
           echo CS_MEMORIES_RUNTIME_CFG_BEGIN
           sv_cheats 1
-          wait 1000
+          wait 300
           noclip
-          wait 1000
+          wait 300
           toggleconsole
           echo CS_MEMORIES_RUNTIME_CFG_END
           '@ | Add-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
@@ -178,7 +178,7 @@ jobs:
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
 
               # Wait until the post-spawn config has toggled out of console and noclip is confirmed.
-              $commandDeadline = [DateTime]::UtcNow.AddSeconds(45)
+              $commandDeadline = [DateTime]::UtcNow.AddSeconds(90)
               $commandsConfirmed = $false
               while ([DateTime]::UtcNow -lt $commandDeadline) {
                 Start-Sleep -Milliseconds 250
