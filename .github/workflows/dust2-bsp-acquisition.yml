@@ -10,7 +10,9 @@ on:
       - "tools/art_pipeline/audit_bsp_gameplay.py"
       - "tools/art_pipeline/texture_catalog.py"
       - "tools/art_pipeline/match_uv_landmarks.py"
+      - "tools/art_pipeline/validate_landmark_surface_baseline.py"
       - "tests/test_match_uv_landmarks.py"
+      - "tests/test_landmark_surface_baseline.py"
       - "tools/art_pipeline/generate_material_maps.py"
       - "tests/test_generate_material_maps.py"
       - "docs/art-pipeline/material-sidecar.schema.json"
@@ -49,6 +51,9 @@ jobs:
           run-id: 50411338249
           github-token: ${{ github.token }}
           path: work/runtime
+
+      - name: Run complete asset-pipeline unit test suite
+        run: python -m unittest discover -s tests -v
 
       - name: Acquire the approved Dust2 BSP by exact SHA-256
         shell: bash
@@ -134,6 +139,12 @@ jobs:
             --out "$reports/de_dust2-landmark-surface-matches.json"
           landmark_status=$?
 
+          python -m tools.art_pipeline.validate_landmark_surface_baseline \
+            "$reports/de_dust2-landmark-surface-matches.json" \
+            --baseline docs/art-pipeline/landmarks/de_dust2/expected-bsp-surface-status.json \
+            --json "$reports/de_dust2-landmark-surface-baseline-validation.json"
+          surface_baseline_status=$?
+
           python -m tools.art_pipeline.generate_material_maps \
             work/dust2-wads/extracted/cs_dust/0000_-0csSandWall.png \
             --wad-name cs_dust.wad \
@@ -152,10 +163,11 @@ jobs:
             echo "baseline_gameplay_self_audit_exit=$gameplay_status"
             echo "texture_catalog_exit=$catalog_status"
             echo "landmark_surface_match_exit=$landmark_status"
+            echo "landmark_surface_baseline_validation_exit=$surface_baseline_status"
             echo "material_prototype_exit=$material_status"
           } | tee "$reports/audit-exit-status.txt"
 
-          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 || "$material_status" -ne 0 ]]; then
+          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 || "$surface_baseline_status" -ne 0 || "$material_status" -ne 0 ]]; then
             echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
             exit 1
           fi
