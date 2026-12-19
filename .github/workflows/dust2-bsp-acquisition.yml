@@ -234,6 +234,7 @@ jobs:
             readelf -Ws "$root/libxash.so" | grep -E 'Host_Main|Host_Shutdown' || true
             echo "Dedicated engine candidates:"
             find "$root" -maxdepth 2 -type f \( -name 'libxash_ded.so' -o -name 'xash3d_ded' \) -print
+            echo "Launcher runtime symbols and dynamic dependencies recorded above."
             echo "Xash3D command-line help:"
             (cd "$root" && LD_LIBRARY_PATH="$root" ./xash3d -help); help_status=$?
             echo "xash3d_help_exit_code=$help_status"
