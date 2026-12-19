@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "map_id": "de_dust2",
+  "source_bsp_sha256": "15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286",
+  "collision": {
+    "clipnode_count": 8321,
+    "clipnode_lump_sha256": "debb451836f165a48f3d2b47e5ccda4d03eb627f3fce995c65926fedf81f3365",
+    "collision_plane_index_count": 2149,
+    "collision_plane_records_sha256": "eb965aa87358617a642f05e810385a1d2d322e6c341a58015db00fe600c13612",
+    "model_count": 43,
+    "model_collision_roots_sha256": "c33eee6a19155b07d814e5164b51440a35f28974a2ded0d7413ad3f5c54a78be",
+    "hulls": [
+      {
+        "hull": 1,
+        "root_count": 43,
+        "reachable_node_count": 2671,
+        "terminal_leaf_or_contents_counts": {
+          "-2": 1476,
+          "-1": 1238
+        },
+        "maximum_tree_depth": 30
+      },
+      {
+        "hull": 2,
+        "root_count": 43,
+        "reachable_node_count": 2492,
+        "terminal_leaf_or_contents_counts": {
+          "-2": 1399,
+          "-1": 1136
+        },
+        "maximum_tree_depth": 31
+      },
+      {
+        "hull": 3,
+        "root_count": 43,
+        "reachable_node_count": 3158,
+        "terminal_leaf_or_contents_counts": {
+          "-2": 1733,
+          "-1": 1468
+        },
+        "maximum_tree_depth": 37
+      }
+    ]
+  },
+  "note": "Locks the approved GoldSrc collision clipnode graph, its referenced planes, and all per-model player collision hull roots. Render BSP nodes, leaves, and visibility are reported separately and are not part of this collision-only signature."
+}
