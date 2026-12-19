@@ -291,11 +291,11 @@ jobs:
             echo "Runtime reported a GameDLL, map, or WAD loading failure." | tee -a "$log"
             exit 1
           fi
-          if ! grep -hEq 'open(at)?\\(.*cstrike/dlls/cs_amd64[.]so.*\\) = [0-9]+' "${trace_files[@]}"; then
+          if ! grep -hEq 'open(at)?\(.*cstrike/dlls/cs_amd64[.]so.*\) = [0-9]+' "${trace_files[@]}"; then
             echo "Runtime did not successfully open the expected ReGameDLL x64 library." | tee -a "$log"
             exit 1
           fi
-          if ! grep -hEq 'open(at)?\\(.*cstrike/maps/de_dust2[.]bsp.*\\) = [0-9]+' "${trace_files[@]}"; then
+          if ! grep -hEq 'open(at)?\(.*cstrike/maps/de_dust2[.]bsp.*\) = [0-9]+' "${trace_files[@]}"; then
             echo "Runtime did not successfully open the approved Dust2 BSP." | tee -a "$log"
             exit 1
           fi
