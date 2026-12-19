@@ -856,7 +856,7 @@ jobs:
               raise SystemExit("i386 screenshot appears blank or nearly uniform")
           print(f"i386 screenshot verified: {image.size}, {len(colors)} unique colors")
           PY
-          python -m tools.art_pipeline.audit_runtime_missing_assets "$client_log" --json "$reports/de_dust2-client-i386-harness-missing-assets.json"
+          PYTHONPATH="$GITHUB_WORKSPACE" python -m tools.art_pipeline.audit_runtime_missing_assets "$client_log" --json "$reports/de_dust2-client-i386-harness-missing-assets.json"
           sha256sum "$screenshot" | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
           rm -f "$screenshot"
           rm -f "$root/cstrike/cl_dlls/client.so"
