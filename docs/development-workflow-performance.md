@@ -42,8 +42,9 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Confirmed from ReGameDLL_CS source that `jointeam 2` itself enters `Menu_ChooseAppearance`; the extra `menuselect 2` was incorrect and could consume the appearance menu before `joinclass 3`.
 - [x] Replaced the incorrect `+jump` with the GoldSrc noclip vertical control `+moveup`.
 - [x] Live evidence confirms the horizontal route lands at `(-454, 3464)`; the remaining vertical offset is 68 units and the final view angle needs a small correction.
-- [x] Updated the client script to explicitly forward `jointeam`/`joinclass` to the server and finish the vertical/angle adjustments.
-- [ ] Verify the SAS model and capture the final A-Long billboard screenshot.
+- [x] Calibrated the route from the live player origin: the previous run overshot horizontally and vertically; the revised movement counts target the measured billboard platform.
+- [x] Added a VGUI double-click/Enter confirmation attempt on the SAS row alongside the explicit server-command retries.
+- [ ] Verify SAS model selection and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
