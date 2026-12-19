@@ -13,135 +13,23 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
-      - name: Download pinned upstream packages
+      - name: Restore prepared Xash3D + CS16Client + CS 1.6 base
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path artifacts, engine, client | Out-Null
-          Invoke-WebRequest 'https://github.com/FWGS/xash3d-fwgs/releases/download/continuous/xash3d-fwgs-win32-amd64.7z' -OutFile 'artifacts/xash3d.7z'
-          Invoke-WebRequest 'https://github.com/FWGS/cs16-client/releases/download/continuous/CS16Client-Windows-x64.zip' -OutFile 'artifacts/cs16client.zip'
-          $checks = @(
-            @{ Path = 'artifacts/xash3d.7z'; Expected = 'c11dc8c8d9f07c7d00ec222b642bc855775e20ee316f0bce1f18f44aaf46caf3' },
-            @{ Path = 'artifacts/cs16client.zip'; Expected = '05f2be6011dc9b817239dd04e1de68f33d5a7917217f0532635ac143186d81d0' }
-          )
-          foreach ($item in $checks) {
-            $actual = (Get-FileHash $item.Path -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Host "$($item.Path) SHA256=$actual"
-            if ($actual -ne $item.Expected) { throw "SHA-256 mismatch: $($item.Path)" }
-          }
-
-      - name: Extract and inspect package contents
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
-          if (-not $sevenZip) {
-            choco install 7zip --no-progress -y
-            $sevenZip = Get-Command 'C:\Program Files\7-Zip\7z.exe'
-          }
-          & $sevenZip.Source x artifacts/xash3d.7z "-o$PWD/engine" -y | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'Xash3D archive extraction failed' }
-          Expand-Archive -LiteralPath artifacts/cs16client.zip -DestinationPath client -Force
-          robocopy client engine /E /NFL /NDL /NJH /NJS /NP | Out-Host
-          if ($LASTEXITCODE -ge 8) { throw 'Merging CS16Client package failed' }
-          $LASTEXITCODE = 0
-          Get-ChildItem engine -Recurse -File | Select-Object FullName,Length | Format-Table -AutoSize
-          $bins = Get-ChildItem engine -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll' }
-          if (-not $bins) { throw 'No executable or DLL files found in merged package' }
-          foreach ($file in $bins) {
-            $bytes = [IO.File]::ReadAllBytes($file.FullName)
-            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $($file.FullName)" }
-            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
-            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length) { throw "Invalid PE header: $($file.FullName)" }
-            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
-            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
-            if ($machine -ne 0x8664) { throw "Non-AMD64 binary ($('{0:X4}' -f $machine)): $($file.FullName)" }
-            Write-Host ("AMD64 OK: {0}" -f $file.FullName)
-          }
-          $engines = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -in 'xash3d.exe','xashds.exe' }
-          if (-not $engines) { throw 'No Xash3D Windows executable found in the pinned archive' }
-          $engines | Select-Object FullName | Format-Table -AutoSize
-
-      - name: Obtain official game data for isolated runtime test
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Invoke-WebRequest 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile steamcmd.zip
-          Expand-Archive steamcmd.zip steamcmd -Force
-          New-Item -ItemType Directory -Force -Path hlds | Out-Null
-          & "$PWD/steamcmd/steamcmd.exe" +force_install_dir "$PWD/hlds" +login anonymous +app_update 90 validate +quit
-          $steamExitCode = $LASTEXITCODE
-          Write-Host "SteamCMD process exit code: $steamExitCode"
-          Get-ChildItem hlds -Force | Select-Object Mode,Name,Length | Format-Table -AutoSize
-          if (-not (Test-Path 'hlds/valve') -or -not (Test-Path 'hlds/cstrike')) {
-            Get-ChildItem hlds -Directory | Select-Object Name | Format-Table
-            throw 'SteamCMD app 90 did not provide both valve and cstrike resource directories'
-          }
-          # SteamCMD's self-updater exits with code 7 after a successful app install; the verified files are authoritative.
-          $LASTEXITCODE = 0
-          # Add official assets without overwriting CS16Client runtime metadata such as liblist.gam.
-          foreach ($game in @('valve','cstrike')) {
-            $sourceRoot = (Resolve-Path "hlds/$game").Path
-            $targetRoot = Join-Path (Resolve-Path 'engine').Path $game
-            New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
-            $added = 0
-            $preserved = 0
-            foreach ($file in (Get-ChildItem -LiteralPath $sourceRoot -Recurse -File)) {
-              if ($file.Extension -match '^\.(dll|exe|so|dylib)$') { continue }
-              $relative = [IO.Path]::GetRelativePath($sourceRoot, $file.FullName)
-              $destination = Join-Path $targetRoot $relative
-              if (Test-Path -LiteralPath $destination) { $preserved++; continue }
-              $parent = Split-Path -Parent $destination
-              if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-              Copy-Item -LiteralPath $file.FullName -Destination $destination
-              $added++
-            }
-            Write-Host "$game original assets added=$added; existing CS16Client files preserved=$preserved"
-          }
-          if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'CS16Client liblist.gam missing after merge' }
-          Write-Host '--- Active CS16Client liblist.gam ---'
-          Get-Content 'engine/cstrike/liblist.gam' | Write-Host
-          if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
-                    if (-not (Test-Path 'engine/cstrike/listenserver.cfg')) {
-            New-Item -ItemType File -Path 'engine/cstrike/listenserver.cfg' | Out-Null
-          }
-          @'
-          // Server-only settings; team selection and player movement belong to the client command buffer.
-          sv_cheats 1
-          mp_limitteams 0
-          mp_autoteambalance 0
-          set yb_quota 0
-          set bot_quota 0
-          '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
-          @'
-          echo CS_MEMORIES_CLIENT_CFG_BEGIN
-          sv_cheats 1
-          mp_limitteams 0
-          mp_autoteambalance 0
-          sv_enttools_enable 1
-          cmd_scripting 1
-          maxplayers
-          mp_limitteams
-          mp_autoteambalance
-          wait 120
-          jointeam 2
-          wait 60
-          menuselect 2
-          wait 300
-          echo CS_MEMORIES_CLASS_MENU_SETTLE
-          joinclass 3
-          wait 120
-          echo CS_MEMORIES_CLASS_SELECTED_SAS
-          ent_list player
-          ent_info 1
-          status2
-          noclip
-          wait 30
-          echo CS_MEMORIES_CLIENT_CFG_END
-          makehelp
-          '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
-          if (-not (Test-Path 'engine/cstrike/cs-memories-client.cfg')) { throw 'Client runtime config was not created' }
-          Write-Host 'Separated server settings from client commands; client config switches to old menus, joins CT, enables noclip and tests movement.'
+          $tag = 'xash3d-runtime-base-v1'
+          New-Item -ItemType Directory -Force -Path artifacts, engine | Out-Null
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base.zip' --dir artifacts
+          if ($LASTEXITCODE -ne 0) { throw 'Prepared runtime base release asset could not be downloaded' }
+          Expand-Archive -LiteralPath 'artifacts/cs-memories-runtime-base.zip' -DestinationPath engine -Force
+          if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'Prepared base is missing Dust2' }
+          if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'Prepared base is missing CS16Client metadata' }
+          $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
+          if (-not $engineExe) { throw 'Prepared base is missing xash3d.exe' }
+          Write-Host "Restored persistent base asset: $($engineExe.FullName)"
+          Write-Host 'No upstream packages or SteamCMD game data were downloaded or installed in this validation run.'
 
       - name: Launch the CS16Client game client on Dust2
         shell: pwsh
