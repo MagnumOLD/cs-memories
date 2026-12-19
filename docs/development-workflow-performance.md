@@ -45,7 +45,7 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Calibrated the route from the live player origin: the previous run overshot horizontally and vertically; the revised movement counts target the measured billboard platform.
 - [x] ReGameDLL source confirms the VGUI toggle is `_vgui_menus`; the previous launch argument used the wrong key (`_vgui_old_menus`).
 - [x] The latest live frame confirmed the classic menu is active and starts at `Select a team`; the earlier script skipped the required CT selection step.
-- [x] Confirmed CT selection and A-Long positioning now reach the intended area, but ReGameDLL still reports the default Urban model. Added repeated `cmd joinclass 3` attempts across the appearance-menu transition window instead of relying on one timing-sensitive command.
+- [x] Confirmed the dedicated `joinclass` retries still left Urban selected. The classic menu's `menuselect` handler is a server-side `ClientCommand`; the previous attempt omitted the `cmd` forwarding prefix. The script now forwards `cmd menuselect 3` repeatedly after opening the CT appearance menu.
 - [ ] Verify SAS model selection and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
