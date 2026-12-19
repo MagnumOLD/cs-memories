@@ -11,7 +11,10 @@ EXPECTED_WAD_SHA256 = "f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071
 
 class Dust2LandmarkManifestTests(unittest.TestCase):
     def test_all_manifests_are_locked_to_exact_source_texture_hashes(self):
-        files = sorted(path for path in LANDMARK_DIR.glob("*.json")\n                       if path.name != "expected-bsp-surface-status.json")
+        files = sorted(
+            path for path in LANDMARK_DIR.glob("*.json")
+            if path.name != "expected-bsp-surface-status.json"
+        )
         self.assertEqual(len(files), 7)
         seen_names = set()
         for path in files:
