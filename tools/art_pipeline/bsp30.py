@@ -259,7 +259,12 @@ def inspect_bsp(path: Path) -> dict:
         "visibility_bytes": len(visibility),
         "clipnode_lump_sha256": hashlib.sha256(lumps[LUMP_CLIPNODES]).hexdigest(),
         "collision_plane_index_count": len(collision_plane_indices),
+        "collision_plane_indices": collision_plane_indices,
         "collision_plane_records_sha256": hashlib.sha256(collision_plane_blob).hexdigest(),
+        "model_hull_headnodes": [
+            {"model_index": index, "headnodes": list(model[9:13])}
+            for index, model in enumerate(models)
+        ],
         "hulls": hull_summaries,
     }
     player_spawns, bomb_targets, buy_zones = [], [], []
