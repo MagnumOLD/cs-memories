@@ -232,9 +232,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy \
-              +map de_dust2
-              +map de_dust2
+            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
