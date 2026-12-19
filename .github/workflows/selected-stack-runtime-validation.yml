@@ -197,7 +197,15 @@ jobs:
               if (-not $commandsConfirmed) {
                 throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
               }
+              # Select Counter-Terrorists through the actual in-game team menu.
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               Start-Sleep -Seconds 2
+              [GameKeyboardInput]::Hold($hwnd, 0x4D, 0x32, 250) | Out-Null # M: team menu
+              Start-Sleep -Milliseconds 700
+              [GameKeyboardInput]::Hold($hwnd, 0x32, 0x03, 250) | Out-Null # 2: Counter-Terrorists
+              Start-Sleep -Milliseconds 700
+              [GameKeyboardInput]::Hold($hwnd, 0x31, 0x02, 250) | Out-Null # 1: first CT model
+              Start-Sleep -Seconds 6
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               New-Item -ItemType Directory -Force -Path screenshots | Out-Null
@@ -215,10 +223,9 @@ jobs:
               }
 
               $route = @(
-                @{ Name = 'route-back'; Key = 0x53; Scan = 0x1F; Ms = 1500 },
-                @{ Name = 'route-left'; Key = 0x41; Scan = 0x1E; Ms = 2700 },
-                @{ Name = 'route-rise'; Key = 0x20; Scan = 0x39; Ms = 1000 },
-                @{ Name = 'route-turn'; Key = 0x27; Scan = 0x4D; Ms = 750 }
+                @{ Name = 'ct-forward'; Key = 0x57; Scan = 0x11; Ms = 3000 },
+                @{ Name = 'ct-forward-left'; Key = 0x41; Scan = 0x1E; Ms = 1500 },
+                @{ Name = 'ct-forward-again'; Key = 0x57; Scan = 0x11; Ms = 2500 }
               )
               foreach ($waypoint in $route) {
                 if (-not [GameKeyboardInput]::Hold($hwnd, [byte]$waypoint.Key, [int]$waypoint.Scan, [int]$waypoint.Ms)) { throw "Could not queue route input: $($waypoint.Name)" }
