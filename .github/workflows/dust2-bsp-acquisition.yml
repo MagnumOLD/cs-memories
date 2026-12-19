@@ -42,9 +42,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: xash3d-fwgs-linux-x64
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 50411338249
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: work/runtime
 
       - name: Acquire the approved Dust2 BSP by exact SHA-256
@@ -180,7 +180,7 @@ jobs:
           test -f "$root/cstrike/maps/de_dust2.bsp"
           (
             cd "$root"
-            LD_LIBRARY_PATH="$root\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            LD_LIBRARY_PATH="$root" \
               xvfb-run -a timeout 60s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound \
               +map de_dust2 +wait +quit
           ) > "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log" 2>&1
