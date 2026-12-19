@@ -24,8 +24,12 @@ def make_bsp(path, entity_blob=None, model_blob=None):
         + embedded
         + external
     )
+    lumps[1] = struct.pack("<4fi", 0, 0, 1, 0, 2)
     lumps[2] = texture
     lumps[3] = struct.pack("<9f", 0,0,0, 64,0,0, 64,64,0)
+    lumps[5] = struct.pack("<i2h6h2H", 0, -1, -1, -64,-64,-64, 64,64,64, 0,1)
+    lumps[9] = struct.pack("<i2h", 0, -1, -1)
+    lumps[10] = struct.pack("<ii6h2H4B", -1, -1, -64,-64,-64, 64,64,64, 0,0, 0,0,0,0)
     lumps[6] = TEXINFO.pack(1,0,0,0, 0,1,0,0, 0,0)
     lumps[7] = FACE.pack(0, 0, 0, 3, 0, bytes(4), -1)
     lumps[12] = struct.pack("<6H", 0,1, 1,2, 2,0)
@@ -98,6 +102,50 @@ class BspTests(unittest.TestCase):
             summary = inspect_bsp(path)["entity_summary"]
             self.assertEqual(summary["bomb_targets"][0]["brush_model"]["bounds_min"], [-64.0,-32.0,0.0])
             self.assertEqual(summary["buy_zones"][0]["brush_model"]["bounds_max"], [64.0,32.0,96.0])
+
+    def test_reports_collision_hull_structure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "collision.bsp"
+            make_bsp(path)
+            result = inspect_bsp(path)
+            collision = result["collision_summary"]
+            self.assertEqual(collision["plane_count"], 1)
+            self.assertEqual(collision["render_node_count"], 1)
+            self.assertEqual(collision["clipnode_count"], 1)
+            self.assertEqual(collision["leaf_count"], 1)
+            self.assertEqual(collision["hulls"][0]["reachable_node_count"], 0)
+            self.assertEqual(collision["hulls"][1]["reachable_node_count"], 0)
+
+    def test_rejects_out_of_range_clipnode_child(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad-clipnode.bsp"
+            make_bsp(path)
+            data = bytearray(path.read_bytes())
+            clipnode_offset = struct.unpack_from("<i", data, 4 + 9 * 8)[0]
+            struct.pack_into("<i2h", data, clipnode_offset, 0, 4, -1)
+            path.write_bytes(data)
+            with self.assertRaisesRegex(Bsp30Error, "missing child clipnode"):
+                inspect_bsp(path)
+
+    def test_rejects_clipnode_cycles_reachable_from_model_hull(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "clipnode-cycle.bsp"
+            model = struct.pack("<9f7i", *(0.0 for _ in range(9)), 0,0,0,0,1,0,1)
+            make_bsp(path, model_blob=model)
+            data = bytearray(path.read_bytes())
+            clipnode_offset = struct.unpack_from("<i", data, 4 + 9 * 8)[0]
+            struct.pack_into("<i2h", data, clipnode_offset, 0, 0, -1)
+            path.write_bytes(data)
+            with self.assertRaisesRegex(Bsp30Error, "contains a cycle"):
+                inspect_bsp(path)
+
+    def test_rejects_invalid_model_collision_headnode(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad-headnode.bsp"
+            model = struct.pack("<9f7i", *(0.0 for _ in range(9)), 0, 5,0,0,1,0,1)
+            make_bsp(path, model_blob=model)
+            with self.assertRaisesRegex(Bsp30Error, "hull 1 references missing node"):
+                inspect_bsp(path)
 
     def test_rejects_non_finite_world_vertex(self):
         with tempfile.TemporaryDirectory() as temp:
