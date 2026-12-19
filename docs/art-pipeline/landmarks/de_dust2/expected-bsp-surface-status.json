@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "description": "Approved Dust2 UV landmark-to-BSP surface status baseline. Statuses distinguish sampled texture regions from WAD-only and unused texture variants; this is not a rendered visibility assertion.",
+  "source_bsp_sha256": "15945389528d113562ede0a2c80647ebfa799079ed1c05a25379bcf84e4e9286",
+  "landmarks": [
+    {
+      "texture_name": "SandRoadTgt",
+      "landmark_id": "main-red-graffiti",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandRoadTgtA",
+      "landmark_id": "main-red-graffiti",
+      "status": "texture_slot_unused",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandRoadTgtA",
+      "landmark_id": "upper-variant-mark",
+      "status": "texture_slot_unused",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandRoadTgtB",
+      "landmark_id": "main-red-graffiti",
+      "status": "matched",
+      "expected_face_indices": [
+        1457
+      ]
+    },
+    {
+      "texture_name": "SandRoadTgtB",
+      "landmark_id": "lower-variant-mark",
+      "status": "matched",
+      "expected_face_indices": [
+        1457
+      ]
+    },
+    {
+      "texture_name": "SandWllDoor2",
+      "landmark_id": "no-exit-chalk-mark",
+      "status": "matched",
+      "expected_face_indices": [
+        5061
+      ]
+    },
+    {
+      "texture_name": "SandWllWndw2",
+      "landmark_id": "window-graffiti",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandWllWndw2",
+      "landmark_id": "green-wall-mark",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandWllWndw3",
+      "landmark_id": "upper-window-graffiti",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandWllWndw3",
+      "landmark_id": "lower-wall-graffiti",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "SandWllWndw3",
+      "landmark_id": "green-wall-tag",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    },
+    {
+      "texture_name": "csSandWall2",
+      "landmark_id": "red-wall-graffiti",
+      "status": "texture_not_referenced",
+      "expected_face_indices": []
+    }
+  ]
+}
