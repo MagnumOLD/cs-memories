@@ -246,7 +246,13 @@ jobs:
                 Write-Host "Captured live game frame: $path"
               }
               Start-Sleep -Seconds 15
-              Save-GameFrame '01-route-in-progress'
+              # The class menu is now open. Select SAS with a real delayed keyboard event;
+              # the cfg's menuselect ran before the class menu was ready.
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              Start-Sleep -Milliseconds 500
+              [System.Windows.Forms.SendKeys]::SendWait('3')
+              Start-Sleep -Seconds 3
+              Save-GameFrame '01-after-sas-keypress'
               Start-Sleep -Seconds 20
               Save-GameFrame '02-at-advertising-structure-noclip'
               Start-Sleep -Seconds 20
