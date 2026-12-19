@@ -22,7 +22,7 @@
 - A disposable x64 client module built from pinned [FWGS/hlsdk-portable](https://github.com/FWGS/hlsdk-portable/tree/b562490665c48d273f352d62228577cd003c4d92) initialized OpenGL 4.6 Compatibility, loaded Dust2 and connected to the local server. It is a CI-only generic Half-Life client, not the original CS client; it reports unsupported CS-specific HUD messages (Money, RoundTime, ScoreAttrib, etc.). Screenshot validation is being hardened in the follow-up run.
 - The original 32-bit CS client module from the official staging content opens under the pinned i386 Xash3D runtime; OpenGL and VGUI initialize and Steam API/SDL dependencies resolve, but the client crashes during `HUD_Init` in `BuyPresetManager::Reset / KeyValues::operator new`. This is a client compatibility crash, not a missing-library failure. The i386 crash evidence is included in Run 86 artifacts. The original x64 CS client module is not present.
 - The static collision-hull audit and exact source-hash-locked baseline passed in Run 86: 8,321 clipnodes, 2,149 referenced collision planes, 43 models, and model roots for hulls 1–3. It protects collision graph identity but does not prove in-game movement, player hull behavior, navigation, or line-of-sight.
-- The full asset-pipeline suite passed 94 tests on Python 3.11, 3.12 and 3.13 across Windows and Linux in [Run 240](https://github.com/MagnumOLD/cs-memories/actions/runs/50427320069).
+- The full asset-pipeline suite passed 100 tests on Python 3.11, 3.12 and 3.13 across Windows and Linux in [Run 243](https://github.com/MagnumOLD/cs-memories/actions/runs/50428437993).
 
 
 ### 1. Текстуры и материалы
