@@ -106,9 +106,13 @@ jobs:
             New-Item -ItemType File -Path 'engine/cstrike/listenserver.cfg' | Out-Null
           }
           @'
-          // Local listen-server test: these commands execute in Xash3D's own command buffer.
+          // Local listen-server test: commands execute in Xash3D's own command buffer.
           echo CS_MEMORIES_RUNTIME_CFG_BEGIN
           sv_cheats 1
+          mp_limitteams 0
+          mp_autoteambalance 0
+          set yb_quota 0
+          set bot_quota 0
           wait 300
           jointeam 2
           wait 120
@@ -123,8 +127,9 @@ jobs:
           wait 300
           echo CS_MEMORIES_POST_MOVE
           echo CS_MEMORIES_RUNTIME_CFG_END
+          makehelp
           '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
-          Write-Host 'Configured deterministic in-engine CT selection, noclip and a bounded forward movement probe.'
+          Write-Host 'Configured 32-player local server, disabled team balancing/bot quotas, and queued CT/noclip/movement in-engine.'
 
       - name: Launch the CS16Client game client on Dust2
         shell: pwsh
@@ -136,7 +141,7 @@ jobs:
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
           # Keep the game view visible; runtime commands are executed from listenserver.cfg.
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','+map','de_dust2','+cl_showpos','1')
+          $runtimeArgs = @('-maxplayers','32','-game','cstrike','-log','-dev','4','+map','de_dust2','+cl_showpos','1')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -229,9 +234,9 @@ jobs:
                 if (-not (Test-Path $path) -or (Get-Item $path).Length -lt 4096) { throw "Screenshot capture failed: $name" }
                 Write-Host "Captured live game frame: $path"
               }
-              Start-Sleep -Seconds 12
+              Start-Sleep -Seconds 30
               Save-GameFrame '01-after-ct-and-noclip'
-              Start-Sleep -Seconds 20
+              Start-Sleep -Seconds 35
               Save-GameFrame '02-after-forward-probe'
               Write-Host 'Captured live frames around the in-engine movement probe.'
             } else {
@@ -297,6 +302,10 @@ jobs:
             engine/**/liblist.gam
             engine/cstrike/maps/de_dust2.bsp
             engine/cstrike/listenserver.cfg
+            engine/cstrike/overviews/de_dust2.bmp
+            engine/cstrike/*.wad
+            engine/valve/*.wad
+            engine/cstrike/addons/yapb/**
             screenshots/*.png
             window-diagnostics.txt
           if-no-files-found: warn
