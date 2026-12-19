@@ -238,7 +238,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2
+            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -dev 4 -console -log -condebug -windowed -w 800 -h 600 -nosound +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
@@ -250,7 +250,7 @@ jobs:
             fi
           done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          echo "runtime_command=./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2" | tee -a "$log"
+          echo "runtime_command=./xash3d -game cstrike -dev 4 -console -log -condebug -windowed -w 800 -h 600 -nosound +map de_dust2" | tee -a "$log"
           shopt -s nullglob
           trace_files=("$root"/xash3d.strace*)
           echo "strace_file_count=${#trace_files[@]}" | tee -a "$log"
@@ -269,6 +269,8 @@ jobs:
             echo "===== $engine_log =====" >> "$log"
             cat "$engine_log" >> "$log"
           done < <(find "$root" -type f \( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \) -print)
+          cp -f "${trace_files[@]}" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/" 2>/dev/null || true
+          cp -f "$engine_output" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-engine-output.log" 2>/dev/null || true
           cat "$log"
 
           if [[ "$runtime_status" -eq 0 ]]; then
