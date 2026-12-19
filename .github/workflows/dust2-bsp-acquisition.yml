@@ -216,7 +216,7 @@ jobs:
 
           if [[ -d "$GITHUB_WORKSPACE/work/hlds/cstrike" ]]; then
             echo "Official SteamCMD Counter-Strike content inventory:" | tee -a "$log"
-            find "$GITHUB_WORKSPACE/work/hlds/cstrike" -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort | head -240 | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/cstrike" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort | head -240 | tee -a "$log"
             mkdir -p "$root/cstrike"
             cp -a "$GITHUB_WORKSPACE/work/hlds/cstrike/." "$root/cstrike/"
           else
@@ -224,10 +224,10 @@ jobs:
             exit 1
           fi
 
-          for required_asset in \\
-            models/player/leet/leet.mdl \\
-            models/v_ak47.mdl \\
-            models/w_ak47.mdl \\
+          for required_asset in \
+            models/player/leet/leet.mdl \
+            models/v_ak47.mdl \
+            models/w_ak47.mdl \
             models/p_ak47.mdl; do
             if [[ ! -s "$root/cstrike/$required_asset" ]]; then
               echo "Required Counter-Strike client asset missing after SteamCMD staging: $required_asset" | tee -a "$log"
