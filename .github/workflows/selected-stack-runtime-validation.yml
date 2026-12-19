@@ -153,22 +153,11 @@ jobs:
             Add-Type -AssemblyName System.Windows.Forms
             Add-Type @'
           using System;
-          using System.Drawing;
           using System.Runtime.InteropServices;
           public static class GameWindowCapture {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-            public static int CountOverlayDiff(Bitmap a, Bitmap b, int width, int height) {
-              int changed = 0;
-              width = Math.Min(width, Math.Min(a.Width, b.Width));
-              height = Math.Min(height, Math.Min(a.Height, b.Height));
-              for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-                Color p = a.GetPixel(x, y), q = b.GetPixel(x, y);
-                if (Math.Abs(p.R-q.R) + Math.Abs(p.G-q.G) + Math.Abs(p.B-q.B) > 80) changed++;
-              }
-              return changed;
-            }
           }
           public static class GameKeyboardInput {
             public static void Hold(byte key, int milliseconds) {
@@ -239,7 +228,14 @@ jobs:
                   $baseCheck = New-Object System.Drawing.Bitmap($baselineShot)
                   $moveCheck = New-Object System.Drawing.Bitmap($waypointShot)
                   try {
-                    $overlayDiff = [GameWindowCapture]::CountOverlayDiff($baseCheck, $moveCheck, 300, 100)
+                    $overlayDiff = 0
+                    for ($y = 0; $y -lt [Math]::Min(100, $baseCheck.Height); $y++) {
+                      for ($x = 0; $x -lt [Math]::Min(300, $baseCheck.Width); $x++) {
+                        $p1 = $baseCheck.GetPixel($x, $y)
+                        $p2 = $moveCheck.GetPixel($x, $y)
+                        if (([Math]::Abs($p1.R - $p2.R) + [Math]::Abs($p1.G - $p2.G) + [Math]::Abs($p1.B - $p2.B)) -gt 80) { $overlayDiff++ }
+                      }
+                    }
                     Write-Host "cl_showpos overlay changed pixels after movement: $overlayDiff"
                     if ($overlayDiff -lt 4) { throw 'Player position overlay did not change after movement; refusing to accept duplicate screenshots.' }
                   } finally {
