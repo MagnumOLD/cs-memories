@@ -58,33 +58,34 @@ jobs:
           set yb_quota 0
           set bot_quota 0
           '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
-          @'
-          echo CS_MEMORIES_CLIENT_CFG_BEGIN
-          sv_cheats 1
-          mp_limitteams 0
-          mp_autoteambalance 0
-          sv_enttools_enable 1
-          cmd_scripting 1
-          maxplayers
-          mp_limitteams
-          mp_autoteambalance
-          wait 120
-          jointeam 2
-          wait 60
-          menuselect 2
-          wait 300
-          echo CS_MEMORIES_CLASS_MENU_SETTLE
-          joinclass 3
-          wait 120
-          echo CS_MEMORIES_CLASS_SELECTED_SAS
-          ent_list player
-          ent_info 1
-          status2
-          noclip
-          wait 30
-          echo CS_MEMORIES_CLIENT_CFG_END
-          makehelp
-          '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
+          # GoldSrc "wait" waits one rendered frame; a numeric argument does not mean N frames.
+          # Build explicit frame waits so team/class commands run only after the VGUI state has settled.
+          $clientCommands = [System.Collections.Generic.List[string]]::new()
+          $clientCommands.Add('echo CS_MEMORIES_CLIENT_CFG_BEGIN')
+          $clientCommands.Add('sv_cheats 1')
+          $clientCommands.Add('mp_limitteams 0')
+          $clientCommands.Add('mp_autoteambalance 0')
+          $clientCommands.Add('sv_enttools_enable 1')
+          $clientCommands.Add('cmd_scripting 1')
+          for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('jointeam 2')
+          for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('menuselect 2')
+          for ($i = 0; $i -lt 180; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('echo CS_MEMORIES_CLASS_MENU_SETTLE')
+          $clientCommands.Add('joinclass 3')
+          for ($i = 0; $i -lt 120; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
+          $clientCommands.Add('noclip')
+          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('setpos -448 3456 132')
+          $clientCommands.Add('setang 45 180 0')
+          $clientCommands.Add('viewpos')
+          $clientCommands.Add('ent_list player')
+          $clientCommands.Add('ent_info 1')
+          $clientCommands.Add('status2')
+          $clientCommands.Add('echo CS_MEMORIES_CLIENT_CFG_END')
+          $clientCommands | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
           Write-Host 'Runtime config generated on top of the restored base; no upstream packages or SteamCMD data were reinstalled.'
 
       - name: Launch the CS16Client game client on Dust2
@@ -192,26 +193,12 @@ jobs:
               }
               Start-Sleep -Seconds 15
               # Capture the actual class menu before input, then send a Win32 keyboard event.
-              Save-GameFrame '00-class-menu-before-input'
-              # The hosted runner rejects SendInput (returns 0 with no Win32 error).
-              # Select SAS through the actual VGUI class button using a window mouse message.
-              Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class NativeVguiMouse { [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; } [DllImport("user32.dll", SetLastError=true)] public static extern bool GetClientRect(IntPtr hWnd, out RECT rect); [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam); public static bool Click(IntPtr hWnd, int x, int y) { IntPtr point = (IntPtr)((y << 16) | (x & 0xffff)); bool move = PostMessage(hWnd, 0x0200, IntPtr.Zero, point); bool down = PostMessage(hWnd, 0x0201, (IntPtr)1, point); bool up = PostMessage(hWnd, 0x0202, IntPtr.Zero, point); return move && down && up; } }'
-              $clientRect = New-Object NativeVguiMouse+RECT
-              if (-not [NativeVguiMouse]::GetClientRect($hwnd, [ref]$clientRect)) {
-                throw "Could not read game client area; Win32 error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
-              }
-              $clientWidth = $clientRect.Right - $clientRect.Left
-              $clientHeight = $clientRect.Bottom - $clientRect.Top
-              # In the captured 1024x768 class menu, SAS occupies x=149..400, y=329..363.
-              # Use the same normalized center so the click adapts to the client resolution.
-              $sasX = [int]($clientWidth * 0.268)
-              $sasY = [int]($clientHeight * 0.451)
-              Write-Host "VGUI client area: ${clientWidth}x${clientHeight}; SAS click: ${sasX},${sasY}"
-              if (-not [NativeVguiMouse]::Click($hwnd, $sasX, $sasY)) {
-                throw "VGUI SAS mouse messages could not be posted; Win32 error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
-              }
-              Start-Sleep -Seconds 4
-              Save-GameFrame '01-after-sas-vgui-click'
+              Save-GameFrame '00-after-game-start'
+              # The client cfg now performs explicit frame waits, class selection and the map-position probe.
+              Start-Sleep -Seconds 5
+              Save-GameFrame '01-after-class-and-position-commands'
+              Start-Sleep -Seconds 5
+              Save-GameFrame '02-position-stability-check'
               Start-Sleep -Seconds 15
               Save-GameFrame '02-after-sas-spawn-check'
               Start-Sleep -Seconds 15
