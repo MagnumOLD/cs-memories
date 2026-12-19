@@ -72,7 +72,7 @@ jobs:
           # Classic menu is active (_vgui_menus 0): choose CT, then SAS from the appearance menu.
           $clientCommands.Add('menuselect 2')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('menuselect 3')
+          $clientCommands.Add('cmd joinclass 3')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
