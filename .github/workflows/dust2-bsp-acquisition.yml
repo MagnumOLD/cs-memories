@@ -218,14 +218,14 @@ jobs:
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
             cat "$engine_log" >> "$log"
-          done < <(find "$root" -type f \\( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \\) -print)
+          done < <(find "$root" -type f \( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \) -print)
           cat "$log"
 
           if [[ "$runtime_status" -ne 0 && "$runtime_status" -ne 124 ]]; then
             echo "Xash3D exited with an unexpected status: $runtime_status." >&2
             exit 1
           fi
-          if ! grep -Eiq 'loading.*de_dust2|de_dust2\\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$log"; then
+          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$log"; then
             echo "Runtime log does not yet prove that Dust2 loaded; inspect the engine diagnostics above." >&2
             exit 1
           fi
