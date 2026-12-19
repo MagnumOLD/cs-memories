@@ -38,6 +38,15 @@ jobs:
           github-token: ${{ github.token }}
           path: work/dust2-wads
 
+      - name: Download pinned Xash3D Linux runtime with matching ReGameDLL
+        uses: actions/download-artifact@v4
+        with:
+          name: xash3d-fwgs-linux-x64
+          repository: \${{ github.repository }}
+          run-id: 50411338249
+          github-token: \${{ github.token }}
+          path: work/runtime
+
       - name: Acquire the approved Dust2 BSP by exact SHA-256
         shell: bash
         run: |
@@ -147,6 +156,46 @@ jobs:
             echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
             exit 1
           fi
+
+      - name: Load approved Dust2 in the real Xash3D runtime
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb libsdl2-2.0-0 libfreetype6 libopus0 libvorbis0a libogg0
+          root="$GITHUB_WORKSPACE/work/runtime"
+          mkdir -p "$root/cstrike/maps" "$root/valve"
+          cp work/dust2-bsp/input/de_dust2.bsp "$root/cstrike/maps/de_dust2.bsp"
+          for wad in halflife.wad decals.wad cs_dust.wad; do
+            cp "work/dust2-wads/source/$wad" "$root/cstrike/$wad"
+            cp "work/dust2-wads/source/$wad" "$root/valve/$wad"
+          done
+          cat > "$root/cstrike/liblist.gam" <<'EOF'
+          game "Counter-Strike"
+          type "multiplayer_only"
+          gamedll_linux "dlls/cs_amd64.so"
+          EOF
+          test -x "$root/xash3d"
+          test -f "$root/cstrike/dlls/cs_amd64.so"
+          test -f "$root/cstrike/maps/de_dust2.bsp"
+          (
+            cd "$root"
+            LD_LIBRARY_PATH="$root\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+              xvfb-run -a timeout 60s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound \
+              +map de_dust2 +wait +quit
+          ) > "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log" 2>&1
+          cat "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
+            "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
+            echo "Runtime log did not confirm Dust2 map loading." >&2
+            exit 1
+          fi
+          if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' \
+            "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
+            echo "Runtime reported a map or WAD loading failure." >&2
+            exit 1
+          fi
+          echo "Runtime map-load smoke test passed." | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
 
       - name: Upload source audit reports only (never the BSP or WAD binaries)
         if: always()
