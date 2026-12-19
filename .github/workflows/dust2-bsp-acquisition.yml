@@ -11,8 +11,10 @@ on:
       - "tools/art_pipeline/texture_catalog.py"
       - "tools/art_pipeline/match_uv_landmarks.py"
       - "tools/art_pipeline/validate_landmark_surface_baseline.py"
+      - "tools/art_pipeline/audit_runtime_missing_assets.py"
       - "tests/test_match_uv_landmarks.py"
       - "tests/test_landmark_surface_baseline.py"
+      - "tests/test_audit_runtime_missing_assets.py"
       - "tools/art_pipeline/generate_material_maps.py"
       - "tests/test_generate_material_maps.py"
       - "docs/art-pipeline/material-sidecar.schema.json"
@@ -296,6 +298,9 @@ jobs:
           done < <(find "$root" -type f \( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \) -print)
           cp -f "${trace_files[@]}" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/" 2>/dev/null || true
           cp -f "$engine_output" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-engine-output.log" 2>/dev/null || true
+          python -m tools.art_pipeline.audit_runtime_missing_assets \
+            "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-engine-output.log" \
+            --json "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-missing-client-assets.json"
           cat "$log"
 
           if [[ "$runtime_status" -ne 124 ]]; then
