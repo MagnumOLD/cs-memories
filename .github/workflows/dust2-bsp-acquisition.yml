@@ -194,7 +194,13 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz --output "$GITHUB_WORKSPACE/work/steamcmd_linux.tar.gz"
           tar -xzf "$GITHUB_WORKSPACE/work/steamcmd_linux.tar.gz" -C "$steamcmd_dir"
           set +e
-          (cd "$steamcmd_dir" && ./steamcmd.sh +force_install_dir "$GITHUB_WORKSPACE/work/hlds" +login anonymous +app_update 90 validate +quit) 2>&1 | tee "$GITHUB_WORKSPACE/work/hlds-steamcmd.log"
+          (cd "$steamcmd_dir" && ./steamcmd.sh \
+            +force_install_dir "$GITHUB_WORKSPACE/work/hlds" \
+            +login anonymous \
+            +app_set_config 90 mod cstrike \
+            +app_update 90 validate \
+            +app_update 90 validate \
+            +quit) 2>&1 | tee "$GITHUB_WORKSPACE/work/hlds-steamcmd.log"
           hlds_status=${PIPESTATUS[0]}
           set -e
           echo "official_hlds_steamcmd_exit=$hlds_status" | tee -a "$log"
@@ -206,6 +212,27 @@ jobs:
           else
             echo "SteamCMD did not provide a valve directory; no third-party game archive fallback will be used." | tee -a "$log"
           fi
+
+          if [[ -d "$GITHUB_WORKSPACE/work/hlds/cstrike" ]]; then
+            echo "Official SteamCMD Counter-Strike content inventory:" | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/cstrike" -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort | head -240 | tee -a "$log"
+            mkdir -p "$root/cstrike"
+            cp -a "$GITHUB_WORKSPACE/work/hlds/cstrike/." "$root/cstrike/"
+          else
+            echo "SteamCMD did not provide the cstrike mod directory after explicit app_set_config." | tee -a "$log"
+            exit 1
+          fi
+
+          for required_asset in \\
+            models/player/leet/leet.mdl \\
+            models/v_ak47.mdl \\
+            models/w_ak47.mdl \\
+            models/p_ak47.mdl; do
+            if [[ ! -s "$root/cstrike/$required_asset" ]]; then
+              echo "Required Counter-Strike client asset missing after SteamCMD staging: $required_asset" | tee -a "$log"
+              exit 1
+            fi
+          done
           {
             echo "Runtime root: $root"
             echo "Runtime package file listing:"
@@ -305,6 +332,12 @@ jobs:
           python -m tools.art_pipeline.audit_runtime_missing_assets \
             "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-engine-output.log" \
             --json "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-missing-client-assets.json"
+          missing_count="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["unique_missing_asset_count"])' "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-missing-client-assets.json")"
+          echo "missing_client_model_or_sprite_count=$missing_count" | tee -a "$log"
+          if [[ "$missing_count" -ne 0 ]]; then
+            echo "Client model/sprite completeness gate failed; inspect de_dust2-missing-client-assets.json." | tee -a "$log"
+            exit 1
+          fi
           cat "$log"
 
           if [[ "$runtime_status" -ne 124 ]]; then
