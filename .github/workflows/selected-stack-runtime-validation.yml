@@ -70,36 +70,37 @@ jobs:
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
           $clientCommands.Add('jointeam 2')
-          # jointeam 2 synchronously enters Menu_ChooseAppearance; allow one frame for the server to process it.
-          $clientCommands.Add('wait')
+          # Retry the appearance command after short server-frame gaps; avoid the auto-select timeout.
+          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('joinclass 3')
-          for ($i = 0; $i -lt 120; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('joinclass 3')
+          for ($i = 0; $i -lt 30; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
           $clientCommands.Add('cl_forwardspeed 250')
-          $clientCommands.Add('cl_backspeed 250')
+          $clientCommands.Add('cl_backspeed 179')
           $clientCommands.Add('cl_sidespeed 250')
           $clientCommands.Add('cl_upspeed 250')
           $clientCommands.Add('cl_yawspeed 210')
           $clientCommands.Add('cl_pitchspeed 150')
+          $clientCommands.Add('sv_maxspeed 250')
           $clientCommands.Add('echo CS_MEMORIES_ROUTE_START')
-          # From the observed CT spawn (448,2368,-92), yaw -105:
-          # +back and +moveleft together point directly toward (-448,3456).
+          # At spawn (448,2368,-92), yaw -105. +back +moveright with a 179:250 ratio
+          # points toward the BSP-measured billboard platform at (-448,3456,128).
           $clientCommands.Add('+back')
-          $clientCommands.Add('+moveleft')
-          for ($i = 0; $i -lt 340; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('+moveright')
+          for ($i = 0; $i -lt 85; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-back')
-          $clientCommands.Add('-moveleft')
-          # Noclip vertical movement uses +moveup, not +jump.
+          $clientCommands.Add('-moveright')
           $clientCommands.Add('+moveup')
-          for ($i = 0; $i -lt 54; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 11; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-moveup')
-          # Face the billboard surface at x=-512, then tilt down toward its face.
           $clientCommands.Add('+right')
-          for ($i = 0; $i -lt 22; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 4; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-right')
           $clientCommands.Add('+lookup')
-          for ($i = 0; $i -lt 24; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-lookup')
           $clientCommands.Add('viewpos')
           $clientCommands.Add('ent_list player')
@@ -213,7 +214,7 @@ jobs:
                 if (-not (Test-Path $path) -or (Get-Item $path).Length -lt 4096) { throw "Screenshot capture failed: $name" }
                 Write-Host "Captured live game frame: $path"
               }
-              Start-Sleep -Seconds 15
+              Start-Sleep -Seconds 20
               Save-GameFrame '00-after-route-start'
               Start-Sleep -Seconds 5
               Save-GameFrame '01-at-a-long-advertisement'
