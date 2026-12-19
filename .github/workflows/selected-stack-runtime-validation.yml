@@ -77,6 +77,8 @@ jobs:
             Get-ChildItem hlds -Directory | Select-Object Name | Format-Table
             throw 'SteamCMD app 90 did not provide both valve and cstrike resource directories'
           }
+          # SteamCMD's self-updater exits with code 7 after a successful app install; the verified files are authoritative.
+          $LASTEXITCODE = 0
           # Add official assets without overwriting CS16Client runtime metadata such as liblist.gam.
           foreach ($game in @('valve','cstrike')) {
             $sourceRoot = (Resolve-Path "hlds/$game").Path
