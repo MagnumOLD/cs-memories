@@ -248,7 +248,7 @@ jobs:
               Start-Sleep -Seconds 15
               # Capture the actual class menu before input, then send a Win32 keyboard event.
               Save-GameFrame '00-class-menu-before-input'
-              Add-Type @'
+              Add-Type -TypeDefinition '
               using System;
               using System.Runtime.InteropServices;
               [StructLayout(LayoutKind.Sequential)]
@@ -280,7 +280,7 @@ jobs:
                   return SendInput(2, events, Marshal.SizeOf(typeof(INPUT)));
                 }
               }
-              '@
+              '
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               Start-Sleep -Milliseconds 1000
