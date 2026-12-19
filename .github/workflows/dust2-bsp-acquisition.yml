@@ -668,7 +668,16 @@ jobs:
                   gdb --batch --quiet \
                     -ex "set pagination off" \
                     -ex "set print thread-events off" \
+                    -ex "rbreak VGuiControls_Init" \
                     -ex run \
+                    -ex "info args" \
+                    -ex "info locals" \
+                    -ex "p numFactories" \
+                    -ex "p factoryList[0]" \
+                    -ex "p factoryList[1]" \
+                    -ex "p factoryList[2]" \
+                    -ex "p factoryList[3]" \
+                    -ex "continue" \
                     -ex "bt full" \
                     -ex "info registers" \
                     -ex "disassemble /r _ZN9KeyValuesnwEj" \
