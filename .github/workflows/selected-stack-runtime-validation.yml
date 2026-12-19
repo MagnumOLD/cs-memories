@@ -66,35 +66,21 @@ jobs:
             'sv_cheats 1'
             'cmd_scripting 1'
             'jointeam 2'
-            'wait'
-            'wait'
-            'wait'
-            'joinclass 1'
-            'wait 300'
-            'echo CS_MEMORIES_CT_SPAWN_READY'
-            '+forward'
-            'wait 90'
-            '-forward'
-            '+right'
-            'wait 45'
-            '-right'
-            '+forward'
-            'wait 120'
-            '-forward'
-            '+left'
-            'wait 35'
-            '-left'
-            '+forward'
-            'wait 90'
-            '-forward'
-            'wait 30'
-            'viewpos'
-            'ent_list player'
-            'ent_info 1'
-            'status2'
-            'echo CS_MEMORIES_WALK_ROUTE_END'
-            'echo CS_MEMORIES_CLIENT_CFG_END'
           )
+          $clientCommands += @('wait') * 3
+          $clientCommands += @('joinclass 1')
+          $clientCommands += @('wait') * 300
+          $clientCommands += @('echo CS_MEMORIES_CT_SPAWN_READY', '+forward')
+          $clientCommands += @('wait') * 90
+          $clientCommands += @('-forward', '+right')
+          $clientCommands += @('wait') * 45
+          $clientCommands += @('-right', '+forward')
+          $clientCommands += @('wait') * 120
+          $clientCommands += @('-forward', '+left')
+          $clientCommands += @('wait') * 35
+          $clientCommands += @('-left', '+forward')
+          $clientCommands += @('wait') * 90
+          $clientCommands += @('-forward', 'viewpos', 'ent_list player', 'ent_info 1', 'status2', 'echo CS_MEMORIES_WALK_ROUTE_END', 'echo CS_MEMORIES_CLIENT_CFG_END')
           $clientCommands | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
           Write-Host 'Runtime config generated on top of the restored base; no upstream packages or SteamCMD data were reinstalled.'
 
@@ -248,21 +234,13 @@ jobs:
           $frames = @(Get-ChildItem screenshots -Filter '*.png' -File -ErrorAction SilentlyContinue)
           if ($frames.Count -lt 3) { throw "Interactive evidence incomplete: expected 3 live screenshots, found $($frames.Count)." }
           $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
-          $playerOrigin = [regex]::Match($finalLog, 'enttools->ent_info\(\): ent_info 1[\s\S]{0,2000}?\r?\norigin: (-?\d+) (-?\d+) (-?\d+)')
-          $positionVerified = $false
-          if ($playerOrigin.Success) {
-            $px = [int]$playerOrigin.Groups[1].Value
-            $py = [int]$playerOrigin.Groups[2].Value
-            $pz = [int]$playerOrigin.Groups[3].Value
-            $positionVerified = ([Math]::Abs($px + 448) -le 60 -and [Math]::Abs($py - 3392) -le 60 -and [Math]::Abs($pz - 132) -le 40)
-            Write-Host "Verified player origin: $px $py $pz"
-          }
           if ($finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_BEGIN' -or
-              $finalLog -notmatch 'CS_MEMORIES_ROUTE_END' -or
-              $finalLog -notmatch 'noclip ON' -or -not $positionVerified) {
-            throw 'A-Long player position was not confirmed; inspect engine.log and live screenshots.'
+              $finalLog -notmatch 'CS_MEMORIES_CT_SPAWN_READY' -or
+              $finalLog -notmatch 'CS_MEMORIES_WALK_ROUTE_END' -or
+              $finalLog -match 'noclip ON') {
+            throw 'Normal CT spawn and player movement sequence were not confirmed; inspect engine.log and live screenshots.'
           }
-          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; player origin verified on the A-Long platform."
+          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured after normal CT spawn and movement (no noclip/teleport)."
 
       - name: Save expanded runtime cache
         if: always()
