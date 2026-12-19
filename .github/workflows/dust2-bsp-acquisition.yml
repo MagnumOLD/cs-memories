@@ -284,7 +284,7 @@ jobs:
               config_path="$game_dir/$config_name"
               if [[ -s "$config_path" ]]; then
                 echo "Disabling staged startup config: $config_path" | tee -a "$log"
-                sed -n '1,120p' "$config_path" >> "$log"
+                sha256sum "$config_path" | tee -a "$log"
                 mv "$config_path" "$config_path.ci-disabled"
               fi
             done
