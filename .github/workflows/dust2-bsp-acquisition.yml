@@ -601,6 +601,9 @@ jobs:
           PY
           sha256sum "$screenshot" | tee -a "$client_log"
           rm -f "$screenshot"
+          python -m tools.art_pipeline.audit_runtime_missing_assets "$client_log" --json "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-client-i386-missing-assets.json"
+          client_missing_count="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["unique_missing_asset_count"])' "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-client-i386-missing-assets.json")"
+          echo "i386_client_missing_model_or_sprite_count=$client_missing_count" | tee -a "$client_log"
           echo "Original 32-bit CS client module loaded and rendered a non-blank Dust2 frame. Screenshot stayed ephemeral and was not published."
 
       - name: Upload source audit reports only (never the BSP or WAD binaries)
