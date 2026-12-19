@@ -13,6 +13,10 @@ class BspSpawnClearanceTests(unittest.TestCase):
             "entity_summary": {
                 "spawn_collision_audit": {
                     "tested_spawn_count": 2,
+                    "hulls_tested": [1, 2, 3],
+                    "contents_counts_by_hull": {
+                        "1": {"-1": 2}, "2": {"-1": 2}, "3": {"-1": 2}
+                    },
                     "solid_spawn_count_by_hull": {"1": 0, "2": 0, "3": 0},
                     "spawns": [
                         {"classname": "info_player_start", "origin": [0, 0, 1],
@@ -45,6 +49,24 @@ class BspSpawnClearanceTests(unittest.TestCase):
         report = copy.deepcopy(self.report)
         report["entity_summary"]["spawn_collision_audit"]["solid_spawn_count_by_hull"]["1"] = 1
         with self.assertRaisesRegex(SpawnClearanceError, "solid count mismatch"):
+            validate_spawn_clearance(report)
+
+    def test_rejects_missing_standing_or_crouched_hull_declaration(self):
+        report = copy.deepcopy(self.report)
+        report["entity_summary"]["spawn_collision_audit"]["hulls_tested"] = [3]
+        with self.assertRaisesRegex(SpawnClearanceError, "does not declare both"):
+            validate_spawn_clearance(report)
+
+    def test_rejects_inconsistent_contents_distribution(self):
+        report = copy.deepcopy(self.report)
+        report["entity_summary"]["spawn_collision_audit"]["contents_counts_by_hull"]["1"] = {"-1": 1}
+        with self.assertRaisesRegex(SpawnClearanceError, "contents count mismatch"):
+            validate_spawn_clearance(report)
+
+    def test_rejects_non_object_spawn_record(self):
+        report = copy.deepcopy(self.report)
+        report["entity_summary"]["spawn_collision_audit"]["spawns"][0] = None
+        with self.assertRaisesRegex(SpawnClearanceError, "record is not an object"):
             validate_spawn_clearance(report)
 
     def test_rejects_missing_collision_audit(self):
