@@ -111,7 +111,6 @@ jobs:
           wait 300
           noclip
           wait 300
-          toggleconsole
           echo CS_MEMORIES_RUNTIME_CFG_END
           '@ | Add-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
           Write-Host 'Appended delayed runtime test commands to cstrike/listenserver.cfg'
@@ -125,8 +124,8 @@ jobs:
           $engineDir = Split-Path $engineExe.FullName
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
-          # -toconsole starts with the console open; +map keeps the requested map launch.
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-toconsole','+map','de_dust2','+cl_showpos','1')
+          # Keep the game view visible; runtime commands are executed from listenserver.cfg.
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','+map','de_dust2','+cl_showpos','1')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
