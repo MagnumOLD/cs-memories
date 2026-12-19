@@ -37,6 +37,8 @@ The generator preserves normalized UV placement and records exact source/map has
 
 These maps exist to exercise provenance, packaging, channel conventions, and the future material resolver. They must be visually reviewed and replaced/refined with authored material data before release. The generated sidecar remains `in_progress` and keeps the legacy texture fallback enabled.
 
+The first Dust2 starter pack was generated for `-0csSandWall` (source 128×240, output 512×960) in [workflow run 50414737162](https://github.com/MagnumOLD/cs-memories/actions/runs/50414737162), artifact `dust2-material-prototype-sand-wall`. The artifact contains derived maps and the source-locked sidecar only; the manifest remains `in_progress` and is not approved for shipping.
+
 ## Example
 
 [SandRoadTgt material template](SandRoadTgt.material.template.json) is bound to the exact acquired `cs_dust.wad` and extracted PNG hashes. Its zero hash for the future base-color derivative is deliberately a placeholder and must be replaced before validation.
