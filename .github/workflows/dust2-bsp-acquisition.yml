@@ -386,7 +386,7 @@ jobs:
               timeout --signal=TERM --kill-after=5s 30s \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
                 SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
-                ./xash3d -game cstrike -dev 4 -console -log -condebug \
+                ./xash3d -game cstrike -dev 4 -log -condebug \
                 -nointro -width 1280 -height 720 -windowed \
                 +map de_dust2 +wait +wait +screenshot +r_info
           ) > "$client_log" 2>&1
