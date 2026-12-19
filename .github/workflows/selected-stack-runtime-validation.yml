@@ -128,45 +128,14 @@ jobs:
           wait 60
           menuselect 2
           wait 60
-          joinclass 1
-          wait 60
-          menuselect 5
-          wait 60
-          cancelselect
-          wait 30
-          ent_fire player set origin "448 2368 -88"
-          ent_fire player set angles "0 255 0"
-          wait 30
+          joinclass 3
+          wait 120
+          echo CS_MEMORIES_CLASS_SELECTED_SAS
           ent_list player
           ent_info 1
-          noclip
-          wait 30
-          cl_yawspeed
-          cl_pitchspeed
-          cl_forwardspeed
-          cl_upspeed
-          echo CS_MEMORIES_ROUTE_BEGIN
-          +right
-          wait 9
-          -right
-          +forward
-          wait 114
-          -forward
-          +jump
-          wait 68
-          -jump
-          +lookup
-          wait 46
-          -lookup
-          wait 300
-          echo CS_MEMORIES_ROUTE_ARRIVED
-          wait 60
-          noclip
-          wait 60
-          echo CS_MEMORIES_ROUTE_END
           status2
-          ent_list player
-          ent_info 1
+          noclip
+          wait 30
           echo CS_MEMORIES_CLIENT_CFG_END
           makehelp
           '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
@@ -324,14 +293,14 @@ jobs:
           if ($frames.Count -lt 3) { throw "Interactive evidence incomplete: expected 3 live screenshots, found $($frames.Count)." }
           $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
           if ($finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_BEGIN' -or
+              $finalLog -notmatch 'CS_MEMORIES_CLASS_SELECTED_SAS' -or
               $finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_END' -or
-              $finalLog -notmatch 'CS_MEMORIES_ROUTE_BEGIN' -or
-              $finalLog -notmatch 'CS_MEMORIES_ROUTE_END' -or
+              $finalLog -notmatch 'model: models/player/sas/sas.mdl' -or
               $finalLog -notmatch 'ucmd->noclip\(\)' -or $finalLog -notmatch 'noclip ON') {
-            throw 'The in-engine route sequence did not complete; inspect engine.log and live screenshots.'
+            throw 'CT model selection or normal player initialization was not confirmed; inspect engine.log and live screenshots.'
           }
-          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; CT selection, noclip and route sequence recorded."
-          Write-Host 'The actual target position must still be confirmed visually from the final frames.'
+          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; SAS class selection and noclip recorded."
+          Write-Host 'Route movement is intentionally held until the selected CT model is confirmed.'
 
       - name: Upload runtime evidence
         if: always()
