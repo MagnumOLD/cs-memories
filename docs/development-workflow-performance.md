@@ -43,7 +43,8 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Replaced the incorrect `+jump` with the GoldSrc noclip vertical control `+moveup`.
 - [x] Live evidence confirms the horizontal route lands at `(-454, 3464)`; the remaining vertical offset is 68 units and the final view angle needs a small correction.
 - [x] Calibrated the route from the live player origin: the previous run overshot horizontally and vertically; the revised movement counts target the measured billboard platform.
-- [x] Added a VGUI double-click/Enter confirmation attempt on the SAS row; the first attempt was blocked by a C# native-integer overflow in the Win32 key-up LPARAM, now corrected.
+- [x] Removed the ineffective synthetic mouse-message path; ReGameDLL only accepts `joinclass` while the server-side menu state is `Menu_ChooseAppearance`.
+- [x] Added rapid delayed `cmd joinclass 3` retries immediately after CT team selection, adjusted the measured route length, and removed the erroneous near-vertical camera look-up.
 - [ ] Verify SAS model selection and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
