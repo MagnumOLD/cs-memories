@@ -223,10 +223,12 @@ jobs:
           runtime_status=$?
           set -e
           cat "$engine_output" >> "$log"
-          if ldd "$root/libxash.so" "$root/libref_gl.so" 2>/dev/null | grep -q 'not found'; then
-            echo "One or more Xash3D engine/renderer dependencies are missing." | tee -a "$log"
-            exit 1
-          fi
+          for binary in "$root/libxash.so" "$root/libref_gl.so"; do
+            if ldd "$binary" 2>&1 | tee -a "$log" | grep -q 'not found'; then
+              echo "Missing runtime dependency for $binary." | tee -a "$log"
+              exit 1
+            fi
+          done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
           if [[ -f "$root/xash3d.strace" ]]; then
             echo "===== Xash3D syscall diagnostics (missing files, process launch, exits) =====" >> "$log"
