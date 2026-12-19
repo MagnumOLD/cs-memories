@@ -69,11 +69,11 @@ jobs:
           $clientCommands.Add('cmd_scripting 1')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
-          # Classic menu is active (_vgui_menus 0): choose CT, then SAS from the appearance menu.
-          $clientCommands.Add('menuselect 2')
+          # Explicitly open the CT appearance menu on the server, then select SAS once that state is active.
+          $clientCommands.Add('cmd jointeam 2')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 20; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
           $clientCommands.Add('cl_forwardspeed 250')
