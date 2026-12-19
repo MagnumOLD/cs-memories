@@ -22,6 +22,7 @@ on:
       - "docs/art-pipeline/material-sidecar.schema.json"
       - "docs/art-pipeline/de_dust2-baseline-invariants.json"
       - "docs/art-pipeline/landmarks/de_dust2/**"
+      - "docs/art-pipeline/landmarks/de_dust2/collision-baseline.json"
       - "docs/architecture/renderer-feasibility.md"
       - "docs/compatibility/runtime-smoke-tests.md"
       - "docs/art-pipeline/README.md"
@@ -120,6 +121,12 @@ jobs:
             --json "$reports/de_dust2-wad-audit.json"
           wad_status=$?
 
+          python -m tools.art_pipeline.validate_bsp_collision_baseline \
+            "$reports/de_dust2-original.json" \
+            --baseline docs/art-pipeline/landmarks/de_dust2/collision-baseline.json \
+            --json "$reports/de_dust2-collision-baseline-validation.json"
+          collision_baseline_status=$?
+
           python -m tools.art_pipeline.audit_bsp_gameplay \
             "$reports/de_dust2-original.json" "$reports/de_dust2-original.json" \
             --manifest docs/art-pipeline/de_dust2-baseline-invariants.json \
@@ -168,13 +175,14 @@ jobs:
           {
             echo "wad_audit_exit=$wad_status"
             echo "baseline_gameplay_self_audit_exit=$gameplay_status"
+            echo "collision_baseline_validation_exit=$collision_baseline_status"
             echo "texture_catalog_exit=$catalog_status"
             echo "landmark_surface_match_exit=$landmark_status"
             echo "landmark_surface_baseline_validation_exit=$surface_baseline_status"
             echo "material_prototype_exit=$material_status"
           } | tee "$reports/audit-exit-status.txt"
 
-          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 || "$surface_baseline_status" -ne 0 || "$material_status" -ne 0 ]]; then
+          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$collision_baseline_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 || "$surface_baseline_status" -ne 0 || "$material_status" -ne 0 ]]; then
             echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
             exit 1
           fi
