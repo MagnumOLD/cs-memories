@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '.github/workflows/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +26,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts, engine | Out-Null
           gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base*' --dir artifacts
           if ($LASTEXITCODE -ne 0) { throw 'Prepared runtime base release asset could not be downloaded' }
+          $expectedHash = ((Get-Content 'artifacts/cs-memories-runtime-base.zip.sha256' -Raw).Trim() -split '\s+')[0]
+          $actualHash = (Get-FileHash 'artifacts/cs-memories-runtime-base.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash) { throw 'Persistent runtime base SHA-256 verification failed' }
           Expand-Archive -LiteralPath 'artifacts/cs-memories-runtime-base.zip' -DestinationPath engine -Force
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'Prepared base is missing Dust2' }
           if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'Prepared base is missing CS16Client metadata' }
