@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths-ignore:
-      - '.github/workflows/**'
+      - '.github/**'
   workflow_dispatch:
 
 permissions:
