@@ -192,8 +192,14 @@ jobs:
             echo "Xash3D runtime exited with status $runtime_status" >&2
           fi
           cat "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
-          if [[ -f "$root/cstrike/console.log" ]]; then
-            cat "$root/cstrike/console.log" >> "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          for console_log in "$root/console.log" "$root/cstrike/console.log"; do
+            if [[ -f "$console_log" ]]; then
+              cat "$console_log" >> "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+            fi
+          done
+          if [[ "$runtime_status" -ne 0 ]]; then
+            echo "Xash3D did not exit cleanly after the +quit command." >&2
+            exit 1
           fi
           if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
             "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
