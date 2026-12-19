@@ -15,6 +15,12 @@
 
 ## Потоки разработки
 
+### Runtime gate — verified 2026-12-19
+
+- Run 48 (`d5b4333`) passed end-to-end: exact-hash approved BSP acquisition, WAD reconciliation, baseline gameplay self-audit, texture catalog, UV landmark matching, heuristic material generation, and real Xash3D/ReGameDLL dedicated-server map initialization.
+- Runtime log confirms `cs_amd64.so` opened, `de_dust2.bsp` spawned, 4-player server started, and level loaded in 0.90 seconds.
+- This is not a visual/client acceptance result: numerous Counter-Strike player, weapon and sprite assets are still missing from the CI runtime. Rendering, collision/navigation regression and playable-match validation remain open.
+
 ### 1. Текстуры и материалы
 
 **Задача:** построить каталог оригинальных текстур Dust2 и основу для неразрушающей модернизации.
