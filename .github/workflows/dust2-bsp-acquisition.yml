@@ -14,12 +14,16 @@ on:
       - "tools/art_pipeline/audit_runtime_missing_assets.py"
       - "tests/test_match_uv_landmarks.py"
       - "tests/test_landmark_surface_baseline.py"
+      - "tests/test_dust2_landmark_manifests.py"
       - "tests/test_audit_runtime_missing_assets.py"
       - "tools/art_pipeline/generate_material_maps.py"
       - "tests/test_generate_material_maps.py"
       - "docs/art-pipeline/material-sidecar.schema.json"
       - "docs/art-pipeline/de_dust2-baseline-invariants.json"
       - "docs/art-pipeline/landmarks/de_dust2/**"
+      - "docs/architecture/renderer-feasibility.md"
+      - "docs/compatibility/runtime-smoke-tests.md"
+      - "docs/art-pipeline/README.md"
 
 permissions:
   actions: read
