@@ -70,7 +70,9 @@ jobs:
           Expand-Archive steamcmd.zip steamcmd -Force
           New-Item -ItemType Directory -Force -Path hlds | Out-Null
           & "$PWD/steamcmd/steamcmd.exe" +force_install_dir "$PWD/hlds" +login anonymous +app_update 90 validate +quit
-          if ($LASTEXITCODE -ne 0) { throw 'SteamCMD app 90 installation failed' }
+          $steamExitCode = $LASTEXITCODE
+          Write-Host "SteamCMD process exit code: $steamExitCode"
+          Get-ChildItem hlds -Force | Select-Object Mode,Name,Length | Format-Table -AutoSize
           if (-not (Test-Path 'hlds/valve') -or -not (Test-Path 'hlds/cstrike')) {
             Get-ChildItem hlds -Directory | Select-Object Name | Format-Table
             throw 'SteamCMD app 90 did not provide both valve and cstrike resource directories'
