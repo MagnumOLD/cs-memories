@@ -25,7 +25,11 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
     if audit.get("tested_spawn_count") != len(spawns):
         raise SpawnClearanceError("spawn collision audit count does not match its spawn records")
     hulls_tested = audit.get("hulls_tested")
-    if not isinstance(hulls_tested, list) or not {1, 2}.issubset(set(hulls_tested)):
+    if (
+        not isinstance(hulls_tested, list)
+        or any(type(hull) is not int for hull in hulls_tested)
+        or not {1, 2}.issubset(set(hulls_tested))
+    ):
         raise SpawnClearanceError("spawn collision audit does not declare both standing and crouched hulls")
     if expected_spawns is not None and len(spawns) != expected_spawns:
         raise SpawnClearanceError(
@@ -73,7 +77,9 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
                 f"recomputed={expected_contents}"
             )
 
-    reported_solid_counts = audit.get("solid_spawn_count_by_hull", {})
+    reported_solid_counts = audit.get("solid_spawn_count_by_hull")
+    if not isinstance(reported_solid_counts, dict):
+        raise SpawnClearanceError("spawn collision audit is missing solid_spawn_count_by_hull")
     for hull in ("1", "2"):
         if reported_solid_counts.get(hull) != solid_counts[hull]:
             raise SpawnClearanceError(
