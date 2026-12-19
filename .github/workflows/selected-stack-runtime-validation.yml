@@ -193,53 +193,48 @@ jobs:
               Start-Sleep -Seconds 15
               # Capture the actual class menu before input, then send a Win32 keyboard event.
               Save-GameFrame '00-class-menu-before-input'
-              Add-Type -TypeDefinition '
+              # The hosted runner rejects SendInput (returns 0 with no Win32 error).
+              # Select SAS through the actual VGUI class button using a window mouse message.
+              Add-Type -TypeDefinition @'
               using System;
               using System.Runtime.InteropServices;
-              [StructLayout(LayoutKind.Sequential)]
-              public struct KBDINPUT {
-                public ushort wVk;
-                public ushort wScan;
-                public uint dwFlags;
-                public uint time;
-                public UIntPtr dwExtraInfo;
-              }
-              [StructLayout(LayoutKind.Explicit)]
-              public struct INPUTUNION {
-                [FieldOffset(0)] public KBDINPUT ki;
-              }
-              [StructLayout(LayoutKind.Sequential)]
-              public struct INPUT {
-                public uint type;
-                public INPUTUNION U;
-              }
-              public static class NativeKeyboard {
+              public static class NativeVguiMouse {
+                [StructLayout(LayoutKind.Sequential)]
+                public struct RECT { public int Left, Top, Right, Bottom; }
                 [DllImport("user32.dll", SetLastError=true)]
-                public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
-                [DllImport("user32.dll")]
-                public static extern IntPtr GetForegroundWindow();
-                public static uint PressKey(ushort vk) {
-                  INPUT down = new INPUT(); down.type = 1; down.U.ki.wVk = vk;
-                  INPUT up = new INPUT(); up.type = 1; up.U.ki.wVk = vk; up.U.ki.dwFlags = 0x0002;
-                  INPUT[] events = new INPUT[] { down, up };
-                  return SendInput(2, events, Marshal.SizeOf(typeof(INPUT)));
+                public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+                [DllImport("user32.dll", SetLastError=true)]
+                public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+                public static bool Click(IntPtr hWnd, int x, int y) {
+                  IntPtr point = (IntPtr)((y << 16) | (x & 0xffff));
+                  bool move = PostMessage(hWnd, 0x0200, IntPtr.Zero, point); // WM_MOUSEMOVE
+                  bool down = PostMessage(hWnd, 0x0201, (IntPtr)1, point); // WM_LBUTTONDOWN
+                  bool up = PostMessage(hWnd, 0x0202, IntPtr.Zero, point); // WM_LBUTTONUP
+                  return move && down && up;
                 }
               }
-              '
-              [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
-              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              Start-Sleep -Milliseconds 1000
-              Write-Host ("Foreground HWND before VK_3: " + [NativeKeyboard]::GetForegroundWindow())
-              $sent = [NativeKeyboard]::PressKey(0x33)
-              Write-Host ("Win32 SendInput events accepted: " + $sent)
-              if ($sent -ne 2) { throw "SendInput did not accept both VK_3 events; Win32 error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+              '@
+              $clientRect = New-Object NativeVguiMouse+RECT
+              if (-not [NativeVguiMouse]::GetClientRect($hwnd, [ref]$clientRect)) {
+                throw "Could not read game client area; Win32 error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+              }
+              $clientWidth = $clientRect.Right - $clientRect.Left
+              $clientHeight = $clientRect.Bottom - $clientRect.Top
+              # In the captured 1024x768 class menu, SAS occupies x=149..400, y=329..363.
+              # Use the same normalized center so the click adapts to the client resolution.
+              $sasX = [int]($clientWidth * 0.268)
+              $sasY = [int]($clientHeight * 0.451)
+              Write-Host "VGUI client area: ${clientWidth}x${clientHeight}; SAS click: ${sasX},${sasY}"
+              if (-not [NativeVguiMouse]::Click($hwnd, $sasX, $sasY)) {
+                throw "VGUI SAS mouse messages could not be posted; Win32 error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+              }
               Start-Sleep -Seconds 4
-              Save-GameFrame '01-after-sas-keypress'
-              Start-Sleep -Seconds 20
-              Save-GameFrame '02-at-advertising-structure-noclip'
-              Start-Sleep -Seconds 20
+              Save-GameFrame '01-after-sas-vgui-click'
+              Start-Sleep -Seconds 15
+              Save-GameFrame '02-after-sas-spawn-check'
+              Start-Sleep -Seconds 15
               Save-GameFrame '03-position-stability-check'
-              Write-Host 'Captured live frames around the in-engine movement probe.'
+              Write-Host 'Captured live frames after the VGUI SAS selection attempt.'
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
               Add-Type -AssemblyName System.Drawing
