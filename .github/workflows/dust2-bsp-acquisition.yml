@@ -525,9 +525,9 @@ jobs:
             test -s "$binary"
             readelf -h "$binary" | grep -q 'Class:.*ELF32'
             readelf -h "$binary" | grep -q 'Machine:.*Intel 80386'
-            if ldd "$binary" 2>&1 | grep -q 'not found'; then
+            if LD_LIBRARY_PATH="$root_i386" ldd "$binary" 2>&1 | grep -q 'not found'; then
               echo "Missing i386 runtime dependency: $binary" >&2
-              ldd "$binary" >&2 || true
+              LD_LIBRARY_PATH="$root_i386" ldd "$binary" >&2 || true
               exit 1
             fi
           done
