@@ -217,8 +217,23 @@ jobs:
           if [[ -d "$GITHUB_WORKSPACE/work/hlds/cstrike" ]]; then
             echo "Official SteamCMD Counter-Strike content inventory:" | tee -a "$log"
             find "$GITHUB_WORKSPACE/work/hlds/cstrike" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort | head -240 | tee -a "$log"
+            regamedll_source="$root/cstrike/dlls/cs_amd64.so"
+            if [[ ! -s "$regamedll_source" ]]; then
+              echo "Matching ReGameDLL artifact is missing before SteamCMD content staging." | tee -a "$log"
+              exit 1
+            fi
+            regamedll_sha_before="$(sha256sum "$regamedll_source" | awk '{print $1}')"
+            cp "$regamedll_source" "$GITHUB_WORKSPACE/work/cs_amd64.regamedll.so"
             mkdir -p "$root/cstrike"
             cp -a "$GITHUB_WORKSPACE/work/hlds/cstrike/." "$root/cstrike/"
+            mkdir -p "$root/cstrike/dlls"
+            cp "$GITHUB_WORKSPACE/work/cs_amd64.regamedll.so" "$root/cstrike/dlls/cs_amd64.so"
+            regamedll_sha_after="$(sha256sum "$root/cstrike/dlls/cs_amd64.so" | awk '{print $1}')"
+            if [[ "$regamedll_sha_before" != "$regamedll_sha_after" ]]; then
+              echo "ReGameDLL hash changed while staging official Counter-Strike assets." | tee -a "$log"
+              exit 1
+            fi
+            echo "regamedll_sha256_preserved=$regamedll_sha_after" | tee -a "$log"
           else
             echo "SteamCMD did not provide the cstrike mod directory after explicit app_set_config." | tee -a "$log"
             exit 1
