@@ -22,6 +22,7 @@ jobs:
         with:
           path: engine
           key: xash3d-runtime-base-v1-deecee5f4810dd43094b0f51f003e5f7cc090f364e405b3fd5241a08f230edeb
+          save-always: true
 
       - name: Restore prepared Xash3D + CS16Client + CS 1.6 base
         shell: pwsh
