@@ -69,10 +69,10 @@ jobs:
           $clientCommands.Add('cmd_scripting 1')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
-          $clientCommands.Add('jointeam 2')
+          $clientCommands.Add('cmd jointeam 2')
           # Retry the appearance command after short server-frame gaps; avoid the auto-select timeout.
           for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('joinclass 3')
+          $clientCommands.Add('cmd joinclass 3')
           for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('joinclass 3')
           for ($i = 0; $i -lt 30; $i++) { $clientCommands.Add('wait') }
@@ -94,13 +94,13 @@ jobs:
           $clientCommands.Add('-back')
           $clientCommands.Add('-moveright')
           $clientCommands.Add('+moveup')
-          for ($i = 0; $i -lt 11; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 16; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-moveup')
           $clientCommands.Add('+right')
-          for ($i = 0; $i -lt 4; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 7; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-right')
           $clientCommands.Add('+lookup')
-          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 21; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-lookup')
           $clientCommands.Add('viewpos')
           $clientCommands.Add('ent_list player')
