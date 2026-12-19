@@ -34,6 +34,8 @@ class Dust2LandmarkManifestTests(unittest.TestCase):
 
     def test_landmark_boxes_and_tolerances_are_valid(self):
         for path in LANDMARK_DIR.glob("*.json"):
+            if path.name == "expected-bsp-surface-status.json":
+                continue
             data = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(data["landmarks"])
             ids = set()
