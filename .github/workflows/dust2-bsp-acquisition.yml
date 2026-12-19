@@ -23,9 +23,6 @@ on:
       - "docs/art-pipeline/de_dust2-baseline-invariants.json"
       - "docs/art-pipeline/landmarks/de_dust2/**"
       - "docs/art-pipeline/landmarks/de_dust2/collision-baseline.json"
-      - "docs/architecture/renderer-feasibility.md"
-      - "docs/compatibility/runtime-smoke-tests.md"
-      - "docs/art-pipeline/README.md"
 
 permissions:
   actions: read
