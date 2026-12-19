@@ -174,6 +174,9 @@ jobs:
             find work/dust2-wads -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -100
           } >> "$log"
           mkdir -p "$root/cstrike/maps" "$root/valve"
+          if [[ ! -s "$root/valve/pak0.pak" ]]; then
+            echo "NOTICE: Half-Life base assets (valve/pak0.pak) are absent; runtime map loading cannot be considered valid without the licensed Valve resource directory." | tee -a "$log"
+          fi
           cp work/dust2-bsp/input/de_dust2.bsp "$root/cstrike/maps/de_dust2.bsp"
           for wad in halflife.wad decals.wad cs_dust.wad; do
             cp "work/dust2-wads/source/$wad" "$root/cstrike/$wad"
@@ -216,8 +219,8 @@ jobs:
           set +e
           (
             cd "$root"
-            LD_LIBRARY_PATH="$root" \
-              xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 timeout 20s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 2 -log -windowed -w 800 -h 600 -nosound -console -condebug \
+            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy \
+              +map de_dust2
               +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
