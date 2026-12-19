@@ -13,6 +13,30 @@ This sidecar is the data contract between the non-destructive asset pipeline and
 - Every map carries a relative package path, format, and SHA-256.
 - Missing channels use the declared legacy fallback; no renderer may guess an arbitrary neutral value.
 
+## Heuristic starter material generator
+
+`tools/art_pipeline/generate_material_maps.py` creates a deterministic starter pack from a source PNG:
+
+```sh
+python -m tools.art_pipeline.generate_material_maps \
+  work/extracted/cs_dust/0000_-0csSandWall.png \
+  --wad-name cs_dust.wad \
+  --wad-sha256 f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071787fa19 \
+  --texture-name=-0csSandWall \
+  --material-id de_dust2/cs_dust/sand-wall-primary \
+  --schema docs/art-pipeline/material-sidecar.schema.json \
+  --out work/materials/sand-wall --scale 4
+```
+
+The generator preserves normalized UV placement and records exact source/map hashes. Its output is intentionally conservative and **not production-ready**:
+- base color is Lanczos-upscaled with mild sharpening; it does not invent new surface detail;
+- height is an sRGB luminance proxy, not measured physical relief;
+- normal is a Sobel derivative of that proxy;
+- roughness is a configurable heuristic around a constant value;
+- metalness is constant zero and AO is neutral white, not baked occlusion.
+
+These maps exist to exercise provenance, packaging, channel conventions, and the future material resolver. They must be visually reviewed and replaced/refined with authored material data before release. The generated sidecar remains `in_progress` and keeps the legacy texture fallback enabled.
+
 ## Example
 
 [SandRoadTgt material template](SandRoadTgt.material.template.json) is bound to the exact acquired `cs_dust.wad` and extracted PNG hashes. Its zero hash for the future base-color derivative is deliberately a placeholder and must be replaced before validation.
