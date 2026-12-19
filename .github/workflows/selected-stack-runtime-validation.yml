@@ -137,6 +137,40 @@ jobs:
               break
             }
           }
+          if ($loaded -and -not $p.HasExited) {
+            # Attempt a genuine desktop capture of the running game window.
+            Add-Type -AssemblyName System.Drawing
+            Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GameWindowCapture {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+          }
+          '@
+            $p.Refresh()
+            $hwnd = $p.MainWindowHandle
+            if ($hwnd -ne [IntPtr]::Zero) {
+              [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              Start-Sleep -Seconds 8
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+              $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+              try {
+                $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+                $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
+                $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Captured desktop frame: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
+              } finally {
+                $graphics.Dispose()
+                $bitmap.Dispose()
+              }
+            } else {
+              Write-Warning 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
+            }
+          }
           if (Test-Path -LiteralPath $runtimeLog) {
             Write-Host '--- Xash3D client engine.log ---'
             Get-Content -LiteralPath $runtimeLog | Write-Host
@@ -167,5 +201,6 @@ jobs:
             steamcmd/logs
             engine/**/*.log
             engine/**/liblist.gam
+            screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
