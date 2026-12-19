@@ -205,9 +205,13 @@ jobs:
           hlds_status=${PIPESTATUS[0]}
           set -e
           echo "official_hlds_steamcmd_exit=$hlds_status" | tee -a "$log"
+          if [[ -d "$GITHUB_WORKSPACE/work/hlds/steamapps" ]]; then
+            echo "Official SteamCMD app/depot manifest metadata:" | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/steamapps" -maxdepth 1 -type f -name 'appmanifest_*.acf' -print -exec cat {} \; | tee -a "$log"
+          fi
           if [[ -d "$GITHUB_WORKSPACE/work/hlds/valve" ]]; then
             echo "Official SteamCMD valve content inventory:" | tee -a "$log"
-            find "$GITHUB_WORKSPACE/work/hlds/valve" -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -160 | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/valve" -type f -printf '%P %s bytes\n' | sort | tee -a "$log"
             mkdir -p "$root/valve"
             cp -a "$GITHUB_WORKSPACE/work/hlds/valve/." "$root/valve/" 2>/dev/null || true
           else
@@ -216,7 +220,7 @@ jobs:
 
           if [[ -d "$GITHUB_WORKSPACE/work/hlds/cstrike" ]]; then
             echo "Official SteamCMD Counter-Strike content inventory:" | tee -a "$log"
-            find "$GITHUB_WORKSPACE/work/hlds/cstrike" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort | head -240 | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/cstrike" -type f -printf '%P %s bytes\n' | sort | tee -a "$log"
             regamedll_source="$root/cstrike/dlls/cs_amd64.so"
             if [[ ! -s "$regamedll_source" ]]; then
               echo "Matching ReGameDLL artifact is missing before SteamCMD content staging." | tee -a "$log"
