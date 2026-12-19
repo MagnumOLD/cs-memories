@@ -134,6 +134,7 @@
 Результаты:
 - renderer feasibility report с конкретными upstream точками интеграции;
 - draft material-sidecar schema/template с source hashes, PBR channels, color spaces, normal-map convention и legacy fallback;
+- deterministic heuristic material-map generator; первый `-0csSandWall` starter pack 512×960 создан, но sidecar остаётся `in_progress`;
 - архитектурная схема и ADR до крупных изменений;
 - минимальный экспериментальный renderer path;
 - сравнительные скриншоты и performance captures.
