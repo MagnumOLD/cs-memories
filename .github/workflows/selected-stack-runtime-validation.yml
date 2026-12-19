@@ -84,14 +84,15 @@ jobs:
             New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
             $added = 0
             $preserved = 0
-            Get-ChildItem $sourceRoot -Recurse -File | ForEach-Object {
-              if ($_.Extension -match '^\.(dll|exe|so|dylib)$') { return }
-              $relative = $_.FullName.Substring($sourceRoot.Length).TrimStart('\','/')
+            foreach ($file in (Get-ChildItem -LiteralPath $sourceRoot -Recurse -File)) {
+              if ($file.Extension -match '^\.(dll|exe|so|dylib)$') { continue }
+              $relative = [IO.Path]::GetRelativePath($sourceRoot, $file.FullName)
               $destination = Join-Path $targetRoot $relative
-              if (Test-Path $destination) { $script:preserved++; return }
-              New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
-              Copy-Item $_.FullName $destination
-              $script:added++
+              if (Test-Path -LiteralPath $destination) { $preserved++; continue }
+              $parent = Split-Path -Parent $destination
+              if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+              Copy-Item -LiteralPath $file.FullName -Destination $destination
+              $added++
             }
             Write-Host "$game original assets added=$added; existing CS16Client files preserved=$preserved"
           }
@@ -162,6 +163,8 @@ jobs:
             xash-runtime.stdout.log
             xash-runtime.stderr.log
             xash-help.txt
-            engine
+            steamcmd/logs
+            engine/**/*.log
+            engine/**/liblist.gam
           if-no-files-found: warn
           retention-days: 14
