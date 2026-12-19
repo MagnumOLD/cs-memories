@@ -263,9 +263,14 @@ jobs:
             fi
           done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          if [[ -f "$root/xash3d.strace" ]]; then
-            echo "===== Xash3D syscall diagnostics (missing files, process launch, exits) =====" >> "$log"
-            grep -hE 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp|write[(].*(SDL|Xash|Error|error|failed|Failed)' "$root"/xash3d.strace* | tail -400 >> "$log" || true
+          shopt -s nullglob
+          trace_files=("$root"/xash3d.strace*)
+          echo "strace_file_count=${#trace_files[@]}" | tee -a "$log"
+          if (( ${#trace_files[@]} > 0 )); then
+            echo "===== Xash3D syscall diagnostics (all per-process traces) =====" >> "$log"
+            grep -hE 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp|write[(].*(SDL|Xash|Error|error|failed|Failed)' "${trace_files[@]}" | tail -800 >> "$log" || true
+          else
+            echo "ERROR: strace produced no trace files." | tee -a "$log"
           fi
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
@@ -278,7 +283,7 @@ jobs:
             exit 1
           fi
           if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$engine_output" &&
-             ! grep -Eq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*\) = [0-9]+' "$root/xash3d.strace"; then
+             ! grep -hEq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*\) = [0-9]+' "${trace_files[@]}"; then
             echo "Runtime did not open the approved Dust2 BSP or emit map-load evidence. A staged file or workflow command echo is not proof of loading." >&2
             exit 1
           fi
