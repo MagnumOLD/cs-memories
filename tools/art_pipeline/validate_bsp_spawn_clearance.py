@@ -55,6 +55,12 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
                     "hull": int(hull),
                 })
 
+    if solid_spawns:
+        raise SpawnClearanceError(
+            "player spawn origin is inside CONTENTS_SOLID for a standing/crouched collision hull: " +
+            json.dumps(solid_spawns, sort_keys=True)
+        )
+
     reported_contents = audit.get("contents_counts_by_hull")
     if not isinstance(reported_contents, dict):
         raise SpawnClearanceError("spawn collision audit is missing contents_counts_by_hull")
@@ -74,11 +80,6 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
                 f"hull {hull} solid count mismatch: report={reported_solid_counts.get(hull)}, "
                 f"recomputed={solid_counts[hull]}"
             )
-    if solid_spawns:
-        raise SpawnClearanceError(
-            "player spawn origin is inside CONTENTS_SOLID for a standing/crouched collision hull: " +
-            json.dumps(solid_spawns, sort_keys=True)
-        )
 
     return {
         "status": "passed",
