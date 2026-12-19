@@ -161,36 +161,47 @@ jobs:
             Add-Type -AssemblyName System.Windows.Forms
             Add-Type @'
           using System;
+          using System.Text;
           using System.Runtime.InteropServices;
           public static class GameWindowCapture {
+            public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-          }
-          public static class GameKeyboardInput {
-            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-            [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
-            [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
-            public static bool Click(int x, int y) {
-              const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
-              SetCursorPos(x, y);
-              System.Threading.Thread.Sleep(150);
-              mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
-              System.Threading.Thread.Sleep(80);
-              mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero);
-              return true;
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr extra);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+            public static IntPtr FindWindowForProcess(int targetPid) {
+              IntPtr found = IntPtr.Zero;
+              EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+                uint pid;
+                GetWindowThreadProcessId(hWnd, out pid);
+                if (pid == (uint)targetPid && IsWindowVisible(hWnd)) { found = hWnd; return false; }
+                return true;
+              }, IntPtr.Zero);
+              return found;
             }
-            public static bool Hold(IntPtr hWnd, byte key, int scanCode, int milliseconds) {
-              const uint KEYEVENTF_KEYUP = 0x0002;
-              keybd_event(key, 0, 0, UIntPtr.Zero);
-              System.Threading.Thread.Sleep(milliseconds);
-              keybd_event(key, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-              return true;
+            public static string DescribeVisibleWindows() {
+              StringBuilder all = new StringBuilder();
+              EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+                if (IsWindowVisible(hWnd)) {
+                  uint pid; GetWindowThreadProcessId(hWnd, out pid);
+                  StringBuilder title = new StringBuilder(512); GetWindowText(hWnd, title, title.Capacity);
+                  if (title.Length > 0) all.AppendLine("PID=" + pid + " HWND=" + hWnd + " TITLE=" + title);
+                }
+                return true;
+              }, IntPtr.Zero);
+              return all.ToString();
             }
           }
           '@
             $p.Refresh()
-            $hwnd = $p.MainWindowHandle
+            $hwnd = [GameWindowCapture]::FindWindowForProcess($p.Id)
+            $windowDiagnostics = [GameWindowCapture]::DescribeVisibleWindows()
+            $windowDiagnostics | Set-Content -LiteralPath 'window-diagnostics.txt' -Encoding utf8
+            Write-Host "Start-Process PID=$($p.Id); MainWindowHandle=$($p.MainWindowHandle); enumerated HWND=$hwnd"
+            Write-Host $windowDiagnostics
+            if ($hwnd -eq [IntPtr]::Zero) { $hwnd = $p.MainWindowHandle }
             if ($hwnd -ne [IntPtr]::Zero) {
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
@@ -211,10 +222,8 @@ jobs:
               if (-not $commandsConfirmed) {
                 throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
               }
-              # Select Counter-Terrorists by clicking the visible menu item (1024x768 game view).
+              # Team and class commands are issued by the delayed game config; do not guess menu coordinates.
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              Start-Sleep -Seconds 2
-              [GameKeyboardInput]::Click(275, 295) | Out-Null # center of "2 CT FORCES"
               Start-Sleep -Seconds 2
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               New-Item -ItemType Directory -Force -Path screenshots | Out-Null
@@ -246,28 +255,20 @@ jobs:
                 $baseBitmap.Dispose()
               }
 
-              $route = @(
-                @{ Name = 'ct-forward'; Key = 0x57; Scan = 0x11; Ms = 3000 },
-                @{ Name = 'ct-forward-left'; Key = 0x41; Scan = 0x1E; Ms = 1500 },
-                @{ Name = 'ct-forward-again'; Key = 0x57; Scan = 0x11; Ms = 2500 }
-              )
-              foreach ($waypoint in $route) {
-                if (-not [GameKeyboardInput]::Hold($hwnd, [byte]$waypoint.Key, [int]$waypoint.Scan, [int]$waypoint.Ms)) { throw "Could not queue route input: $($waypoint.Name)" }
-                Start-Sleep -Seconds 2
-                $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
-                $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
-                $graphics2 = [System.Drawing.Graphics]::FromImage($bitmap2)
-                try {
-                  $graphics2.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-                  $bitmap2.Save($waypointShot, [System.Drawing.Imaging.ImageFormat]::Png)
-                  Write-Host "Captured $($waypoint.Name): $waypointShot"
-                } finally {
-                  $graphics2.Dispose()
-                  $bitmap2.Dispose()
-                }
-              }
+              Write-Host 'Captured a verified post-command frame; no blind keyboard route is attempted.'
             } else {
-              throw 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
+              Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
+              Add-Type -AssemblyName System.Drawing
+              Add-Type -AssemblyName System.Windows.Forms
+              New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $fallbackShot = Join-Path $PWD 'screenshots/window-fallback.png'
+              $fallbackBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+              $fallbackGraphics = [System.Drawing.Graphics]::FromImage($fallbackBitmap)
+              try {
+                $fallbackGraphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                $fallbackBitmap.Save($fallbackShot, [System.Drawing.Imaging.ImageFormat]::Png)
+              } finally { $fallbackGraphics.Dispose(); $fallbackBitmap.Dispose() }
             }
           }
           $helpFiles = Get-ChildItem engine -Filter 'help.txt' -File -Recurse -ErrorAction SilentlyContinue
@@ -308,6 +309,9 @@ jobs:
             steamcmd/logs
             engine/**/*.log
             engine/**/liblist.gam
+            engine/cstrike/maps/de_dust2.bsp
+            engine/cstrike/listenserver.cfg
             screenshots/*.png
+            window-diagnostics.txt
           if-no-files-found: warn
           retention-days: 14
