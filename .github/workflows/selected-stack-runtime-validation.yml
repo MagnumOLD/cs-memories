@@ -106,8 +106,9 @@ jobs:
           echo CS_MEMORIES_RUNTIME_CFG_BEGIN
           sv_cheats 1
           noclip
-          echo CS_MEMORIES_RUNTIME_CFG_END
+          wait 180
           toggleconsole
+          echo CS_MEMORIES_RUNTIME_CFG_END
           '@ | Set-Content -LiteralPath 'engine/cstrike/cs_memories_runtime.cfg' -Encoding ascii
           Write-Host 'Created delayed runtime command config: engine/cstrike/cs_memories_runtime.cfg'
 
@@ -148,15 +149,33 @@ jobs:
             }
           }
           if ($loaded -and -not $p.HasExited) {
-            # Attempt a genuine desktop capture of the running game window.
             Add-Type -AssemblyName System.Drawing
             Add-Type -AssemblyName System.Windows.Forms
             Add-Type @'
           using System;
+          using System.Drawing;
           using System.Runtime.InteropServices;
           public static class GameWindowCapture {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+            public static int CountOverlayDiff(Bitmap a, Bitmap b, int width, int height) {
+              int changed = 0;
+              width = Math.Min(width, Math.Min(a.Width, b.Width));
+              height = Math.Min(height, Math.Min(a.Height, b.Height));
+              for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                Color p = a.GetPixel(x, y), q = b.GetPixel(x, y);
+                if (Math.Abs(p.R-q.R) + Math.Abs(p.G-q.G) + Math.Abs(p.B-q.B) > 80) changed++;
+              }
+              return changed;
+            }
+          }
+          public static class GameKeyboardInput {
+            public static void Hold(byte key, int milliseconds) {
+              GameWindowCapture.keybd_event(key, 0, 0, UIntPtr.Zero);
+              System.Threading.Thread.Sleep(milliseconds);
+              GameWindowCapture.keybd_event(key, 0, 2, UIntPtr.Zero);
+            }
           }
           '@
             $p.Refresh()
@@ -164,18 +183,9 @@ jobs:
             if ($hwnd -ne [IntPtr]::Zero) {
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              Start-Sleep -Seconds 8
-              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-              $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
-              $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-              try {
-                $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-                New-Item -ItemType Directory -Force -Path screenshots | Out-Null
-                $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
-                $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-                Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
-              # The delayed config is queued after map load; it avoids synthetic keyboard/console input.
-              $commandDeadline = [DateTime]::UtcNow.AddSeconds(8)
+
+              # Wait until the post-spawn config has toggled out of console and noclip is confirmed.
+              $commandDeadline = [DateTime]::UtcNow.AddSeconds(20)
               $commandsConfirmed = $false
               while ([DateTime]::UtcNow -lt $commandDeadline) {
                 Start-Sleep -Milliseconds 250
@@ -190,21 +200,23 @@ jobs:
               if (-not $commandsConfirmed) {
                 throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
               }
-              Start-Sleep -Milliseconds 700
+              Start-Sleep -Seconds 2
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              # noclip activation is confirmed by the engine log; now inject movement and capture waypoints.
-              Add-Type @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class GameKeyboardInput {
-            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-            public static void Hold(byte key, int milliseconds) {
-              keybd_event(key, 0, 0, UIntPtr.Zero);
-              System.Threading.Thread.Sleep(milliseconds);
-              keybd_event(key, 0, 2, UIntPtr.Zero);
-            }
-          }
-          '@
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+
+              $baselineShot = Join-Path $PWD 'screenshots/dust2-desktop.png'
+              $baseBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+              $baseGraphics = [System.Drawing.Graphics]::FromImage($baseBitmap)
+              try {
+                $baseGraphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                $baseBitmap.Save($baselineShot, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Captured post-noclip baseline: $baselineShot"
+              } finally {
+                $baseGraphics.Dispose()
+                $baseBitmap.Dispose()
+              }
+
               foreach ($waypoint in @(
                 @{ Name = 'waypoint-w'; Key = 0x57; Ms = 1800 },
                 @{ Name = 'waypoint-d'; Key = 0x44; Ms = 900 },
@@ -212,24 +224,32 @@ jobs:
               )) {
                 [GameKeyboardInput]::Hold([byte]$waypoint.Key, [int]$waypoint.Ms)
                 Start-Sleep -Seconds 2
+                $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
                 $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
                 $graphics2 = [System.Drawing.Graphics]::FromImage($bitmap2)
                 try {
                   $graphics2.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-                  $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
                   $bitmap2.Save($waypointShot, [System.Drawing.Imaging.ImageFormat]::Png)
                   Write-Host "Captured $($waypoint.Name): $waypointShot"
                 } finally {
                   $graphics2.Dispose()
                   $bitmap2.Dispose()
                 }
-              }
-              } finally {
-                $graphics.Dispose()
-                $bitmap.Dispose()
+                if ($waypoint.Name -eq 'waypoint-w') {
+                  $baseCheck = New-Object System.Drawing.Bitmap($baselineShot)
+                  $moveCheck = New-Object System.Drawing.Bitmap($waypointShot)
+                  try {
+                    $overlayDiff = [GameWindowCapture]::CountOverlayDiff($baseCheck, $moveCheck, 300, 100)
+                    Write-Host "cl_showpos overlay changed pixels after movement: $overlayDiff"
+                    if ($overlayDiff -lt 4) { throw 'Player position overlay did not change after movement; refusing to accept duplicate screenshots.' }
+                  } finally {
+                    $baseCheck.Dispose()
+                    $moveCheck.Dispose()
+                  }
+                }
               }
             } else {
-              Write-Warning 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
+              throw 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
             }
           }
           if (Test-Path -LiteralPath $runtimeLog) {
