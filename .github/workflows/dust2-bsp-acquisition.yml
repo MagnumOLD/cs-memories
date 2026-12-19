@@ -691,6 +691,10 @@ jobs:
                     -ex "p/x vgui2::g_pInputInterface" \
                     -ex "p/x vgui2::g_pSystemInterface" \
                     -ex "p/x vgui2::g_pLocalizeInterface" \
+                    -ex "p/x vgui.initialized" \
+                    -ex "p/x vgui.from_client" \
+                    -ex "p/x vgui.dllFuncs.Startup" \
+                    -ex "p/x vgui.dllFuncs.ClientStartup" \
                     -ex "p/x g_pFullFileSystem" \
                     -ex "info address g_pKeyValuesInterface" \
                     -ex "info sharedlibrary" \
