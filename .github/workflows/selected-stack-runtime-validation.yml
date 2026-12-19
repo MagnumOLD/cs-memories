@@ -75,8 +75,8 @@ jobs:
             'wait'
             'noclip'
             'ent_list player'
-            'ent_fire 1 set origin "-448 3456 128"'
-            'ent_fire 1 set angles "0 30 0"'
+            'ent_fire 1 set origin "-448 3392 128"'
+            'ent_fire 1 set angles "0 -100 0"'
             'viewpos'
             'ent_info 1'
             'status2'
@@ -242,7 +242,7 @@ jobs:
             $px = [int]$playerOrigin.Groups[1].Value
             $py = [int]$playerOrigin.Groups[2].Value
             $pz = [int]$playerOrigin.Groups[3].Value
-            $positionVerified = ([Math]::Abs($px + 448) -le 60 -and [Math]::Abs($py - 3456) -le 60 -and [Math]::Abs($pz - 132) -le 40)
+            $positionVerified = ([Math]::Abs($px + 448) -le 60 -and [Math]::Abs($py - 3392) -le 60 -and [Math]::Abs($pz - 132) -le 40)
             Write-Host "Verified player origin: $px $py $pz"
           }
           if ($finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_BEGIN' -or
