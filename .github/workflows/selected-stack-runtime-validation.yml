@@ -111,7 +111,7 @@ jobs:
           if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
           $engineDir = Split-Path $engineExe.FullName
           $runtimeLog = Join-Path $engineDir 'engine.log'
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+sv_cheats','1','+setpos','1699.35','1943.27','46.42','+setang','5.93','-131.55','0')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+sv_cheats','1','+noclip','+cl_showpos','1')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -163,7 +163,40 @@ jobs:
                 New-Item -ItemType Directory -Force -Path screenshots | Out-Null
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-                Write-Host "Captured desktop frame at Dust2 Car test coordinates: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
+                Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
+              # Inject real movement keys into the focused game window. Noclip allows controlled scouting
+              # from CT spawn toward A Long; capture each waypoint for visual/coordinate verification.
+              Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GameKeyboardInput {
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+            public static void Hold(byte key, int milliseconds) {
+              keybd_event(key, 0, 0, UIntPtr.Zero);
+              System.Threading.Thread.Sleep(milliseconds);
+              keybd_event(key, 0, 2, UIntPtr.Zero);
+            }
+          }
+          '@
+              foreach ($waypoint in @(
+                @{ Name = 'waypoint-w'; Key = 0x57; Ms = 1800 },
+                @{ Name = 'waypoint-d'; Key = 0x44; Ms = 900 },
+                @{ Name = 'waypoint-w2'; Key = 0x57; Ms = 1800 }
+              )) {
+                [GameKeyboardInput]::Hold([byte]$waypoint.Key, [int]$waypoint.Ms)
+                Start-Sleep -Seconds 2
+                $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics2 = [System.Drawing.Graphics]::FromImage($bitmap2)
+                try {
+                  $graphics2.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
+                  $bitmap2.Save($waypointShot, [System.Drawing.Imaging.ImageFormat]::Png)
+                  Write-Host "Captured $($waypoint.Name): $waypointShot"
+                } finally {
+                  $graphics2.Dispose()
+                  $bitmap2.Dispose()
+                }
+              }
               } finally {
                 $graphics.Dispose()
                 $bitmap.Dispose()
