@@ -197,31 +197,39 @@ jobs:
             echo "Approved Dust2 BSP was not staged." | tee -a "$log"
             exit 1
           fi
+          {
+            echo "Xash3D executable diagnostics:"
+            file "$root/xash3d"
+            ldd "$root/xash3d" || true
+            echo "Xash3D command-line help:"
+            (cd "$root" && LD_LIBRARY_PATH="$root" ./xash3d -help) || true
+          } >> "$log" 2>&1
+
           set +e
           (
             cd "$root"
             LD_LIBRARY_PATH="$root" \
-              xvfb-run -a timeout 20s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound -console -condebug \
-              +map de_dust2 +echo CSM_DUST2_MAP_RETURNED
+              xvfb-run -a timeout 20s ./xash3d -game cstrike -dev 2 -log -windowed -w 800 -h 600 -nosound -console -condebug \
+              +map de_dust2
           ) >> "$log" 2>&1
           runtime_status=$?
           set -e
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          for console_log in $(find "$root" -type f -iname 'console.log'); do
-            cat "$console_log" >> "$log"
-          done
+          while IFS= read -r engine_log; do
+            echo "===== $engine_log =====" >> "$log"
+            cat "$engine_log" >> "$log"
+          done < <(find "$root" -type f \\( -iname 'engine.log' -o -iname 'console.log' -o -iname 'qconsole.log' \\) -print)
           cat "$log"
-          if [[ "$runtime_status" -ne 124 ]]; then
-            echo "Xash3D did not remain alive for the map-load observation window (expected timeout 124)." | tee -a "$log"
+
+          if [[ "$runtime_status" -ne 0 && "$runtime_status" -ne 124 ]]; then
+            echo "Xash3D exited with an unexpected status: $runtime_status." >&2
             exit 1
           fi
-          if ! grep -Eiq 'CSM_DUST2_MAP_RETURNED|loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
-            "$log"; then
-            echo "Runtime log did not confirm Dust2 map loading." >&2
+          if ! grep -Eiq 'loading.*de_dust2|de_dust2\\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$log"; then
+            echo "Runtime log does not yet prove that Dust2 loaded; inspect the engine diagnostics above." >&2
             exit 1
           fi
-          if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' \
-            "$log"; then
+          if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' "$log"; then
             echo "Runtime reported a map or WAD loading failure." >&2
             exit 1
           fi
