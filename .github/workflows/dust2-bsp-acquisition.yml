@@ -201,6 +201,10 @@ jobs:
             echo "Xash3D executable diagnostics:"
             file "$root/xash3d"
             ldd "$root/xash3d" || true
+            echo "Xash3D engine library dependencies:"
+            ldd "$root/libxash.so" || true
+            echo "Xash3D renderer library dependencies:"
+            ldd "$root/libref_gl.so" || true
             echo "Xash3D command-line help:"
             (cd "$root" && LD_LIBRARY_PATH="$root" ./xash3d -help); help_status=$?
             echo "xash3d_help_exit_code=$help_status"
@@ -208,19 +212,25 @@ jobs:
             (cd "$root" && LD_DEBUG=libs LD_LIBRARY_PATH="$root" ./xash3d -help) 2>&1 | tail -100 || true
           } >> "$log" 2>&1
 
+          engine_output="$root/xash3d-engine-output.log"
           set +e
           (
             cd "$root"
             LD_LIBRARY_PATH="$root" \
               xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 timeout 20s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 2 -log -windowed -w 800 -h 600 -nosound -console -condebug \
               +map de_dust2
-          ) >> "$log" 2>&1
+          ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
+          cat "$engine_output" >> "$log"
+          if ldd "$root/libxash.so" "$root/libref_gl.so" 2>/dev/null | grep -q 'not found'; then
+            echo "One or more Xash3D engine/renderer dependencies are missing." | tee -a "$log"
+            exit 1
+          fi
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
           if [[ -f "$root/xash3d.strace" ]]; then
             echo "===== Xash3D syscall diagnostics (missing files, process launch, exits) =====" >> "$log"
-            grep -E 'execve[(]|ENOENT|EACCES|exit_group|exited with' "$root/xash3d.strace" | tail -160 >> "$log" || true
+            grep -E 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp' "$root/xash3d.strace" | tail -240 >> "$log" || true
           fi
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
@@ -232,8 +242,9 @@ jobs:
             echo "Xash3D exited with an unexpected status: $runtime_status." >&2
             exit 1
           fi
-          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$log"; then
-            echo "Runtime log does not yet prove that Dust2 loaded; inspect the engine diagnostics above." >&2
+          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$engine_output" &&
+             ! grep -Eq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*\) = [0-9]+' "$root/xash3d.strace"; then
+            echo "Runtime did not open the approved Dust2 BSP or emit map-load evidence. A staged file or workflow command echo is not proof of loading." >&2
             exit 1
           fi
           if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' "$log"; then
