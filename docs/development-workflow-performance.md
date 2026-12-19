@@ -54,3 +54,7 @@ This document records the approved development workflow strategy. The immutable 
 - [ ] Add reusable checkpoints.
 - [ ] Split independent test stages.
 - [ ] Evaluate persistent Windows runner.
+
+### A-Long placement verification
+
+The Windows runtime validation parses the player's exact `origin:` line from the `ent_info 1` response (not the earlier `ent_list` summary), so the verified position reflects the applied entity placement.
