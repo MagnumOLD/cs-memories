@@ -251,7 +251,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy +map de_dust2
+            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -ff -o "$root/xash3d.strace" -e trace=process,file,write ./xash3d -game cstrike -windowed -w 800 -h 600 -nosound +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
@@ -265,7 +265,7 @@ jobs:
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
           if [[ -f "$root/xash3d.strace" ]]; then
             echo "===== Xash3D syscall diagnostics (missing files, process launch, exits) =====" >> "$log"
-            grep -E 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp' "$root/xash3d.strace" | tail -240 >> "$log" || true
+            grep -hE 'execve[(]|ENOENT|EACCES|exit_group|exited with|open(at)?[(].*de_dust2[.]bsp|write[(].*(SDL|Xash|Error|error|failed|Failed)' "$root"/xash3d.strace* | tail -400 >> "$log" || true
           fi
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
