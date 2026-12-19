@@ -40,9 +40,9 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Identified the timing issue: GoldSrc `wait` pauses one rendered frame; numeric arguments such as `wait 300` do not wait 300 frames.
 - [x] Replaced numeric waits with explicit repeated frame waits.
 - [x] Confirmed from ReGameDLL_CS source that `jointeam 2` itself enters `Menu_ChooseAppearance`; the extra `menuselect 2` was incorrect and could consume the appearance menu before `joinclass 3`.
-- [x] Corrected the menu sequence to send `joinclass 3` immediately after `jointeam 2`, before the class-menu timeout can auto-spawn the default model.
-- [x] Corrected noclip controls: vertical travel uses `+moveup` (not `+jump`); the route now uses back+left movement relative to the verified spawn orientation and caps the client at 60 FPS for reproducible frame timing.
-- [ ] Verify SAS model, final coordinates near `(-448, 3456, 132)`, and the live A-Long billboard screenshot.
+- [x] Replaced the incorrect `+jump` with the GoldSrc noclip vertical control `+moveup`.
+- [x] Used live position evidence to calibrate the horizontal route and changed it to back+right strafe with a corrected speed ratio; the client frame cap is 60 FPS.
+- [ ] Verify the class-menu transition with short retries, SAS model, final coordinates near `(-448, 3456, 132)`, and the live A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
