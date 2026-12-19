@@ -111,7 +111,7 @@ jobs:
           if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
           $engineDir = Split-Path $engineExe.FullName
           $runtimeLog = Join-Path $engineDir 'engine.log'
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+sv_cheats','1','+setpos','1699.35','1943.27','46.42','+setang','5.93','-131.55','0')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -163,7 +163,7 @@ jobs:
                 New-Item -ItemType Directory -Force -Path screenshots | Out-Null
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-                Write-Host "Captured desktop frame: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
+                Write-Host "Captured desktop frame at Dust2 Car test coordinates: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
               } finally {
                 $graphics.Dispose()
                 $bitmap.Dispose()
