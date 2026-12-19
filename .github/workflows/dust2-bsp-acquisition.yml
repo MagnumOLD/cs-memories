@@ -162,7 +162,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb libsdl2-2.0-0 libfreetype6 libopus0 libvorbis0a libogg0
+          sudo apt-get install -y xvfb libsdl2-2.0-0 libfreetype6 libopus0 libopusfile0 libvorbis0a libvorbisfile3 libogg0 libbz2-1.0
           root="$GITHUB_WORKSPACE/work/runtime"
           mkdir -p "$root/cstrike/maps" "$root/valve"
           cp work/dust2-bsp/input/de_dust2.bsp "$root/cstrike/maps/de_dust2.bsp"
@@ -178,13 +178,23 @@ jobs:
           test -x "$root/xash3d"
           test -f "$root/cstrike/dlls/cs_amd64.so"
           test -f "$root/cstrike/maps/de_dust2.bsp"
+          set +e
           (
             cd "$root"
             LD_LIBRARY_PATH="$root" \
-              xvfb-run -a timeout 60s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound \
+              xvfb-run -a timeout 60s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound -condebug \
               +map de_dust2 +wait +quit
           ) > "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log" 2>&1
+          runtime_status=$?
+          set -e
+          echo "runtime_exit_code=$runtime_status" | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          if [[ "$runtime_status" -ne 0 ]]; then
+            echo "Xash3D runtime exited with status $runtime_status" >&2
+          fi
           cat "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          if [[ -f "$root/cstrike/console.log" ]]; then
+            cat "$root/cstrike/console.log" >> "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          fi
           if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
             "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
             echo "Runtime log did not confirm Dust2 map loading." >&2
