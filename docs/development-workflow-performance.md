@@ -31,9 +31,11 @@ This document records the approved development workflow strategy. The immutable 
 
 - [x] Approved plan recorded.
 - [x] Expanded runtime cache added to the selected-stack validation workflow, keyed to the pinned runtime SHA-256.
-- [x] Run a cold-cache baseline: cache miss; download, checksum verification and extraction completed in about 16 seconds. The overall job later failed in the unrelated `SendInput` game-control step.
-- [x] Verified `actions/cache/save@v4` saved the expanded runtime successfully after the game-control test failed.
-- [ ] Measure a warm-cache run and confirm the 510 MB download and extraction are skipped.
+- [x] Cold-cache run confirmed: download, checksum verification and extraction completed in about 16 seconds; the game-control step later failed independently.
+- [x] Explicit `actions/cache/save@v4` step confirmed successful even after the game-control test failed.
+- [x] Warm-cache run `50511929765` confirmed a cache hit and skipped the 510 MB download and archive extraction.
+- [x] Runtime preparation measured at about 29 seconds on the cold path versus less than 1 second on the warm path (approximately 98% saved on this preparation stage only, not the whole workflow).
+- [ ] Fix the separate game-control failure: `SendInput did not accept both VK_3 events; Win32 error=0`.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
 - [ ] Add reusable checkpoints.
