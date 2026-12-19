@@ -69,21 +69,41 @@ jobs:
           $clientCommands.Add('cmd_scripting 1')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('jointeam 2')
-          for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('menuselect 2')
+          # jointeam 2 directly moves ReGameDLL into Menu_ChooseAppearance; do not send menuselect here.
           for ($i = 0; $i -lt 180; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_MENU_SETTLE')
           $clientCommands.Add('joinclass 3')
           for ($i = 0; $i -lt 120; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
+          $clientCommands.Add('cl_yawspeed 210')
+          $clientCommands.Add('cl_pitchspeed 150')
+          $clientCommands.Add('cl_forwardspeed 250')
+          $clientCommands.Add('cl_upspeed 250')
+          $clientCommands.Add('echo CS_MEMORIES_ROUTE_START')
+          # Spawn origin observed in the last run: (448, 2368, -92), yaw -105.
+          # Turn right 126 degrees, fly 1409 units toward the A-Long ad block, then rise 224 units.
+          $clientCommands.Add('+right')
+          for ($i = 0; $i -lt 36; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-right')
+          $clientCommands.Add('+forward')
+          for ($i = 0; $i -lt 340; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-forward')
+          $clientCommands.Add('+jump')
+          for ($i = 0; $i -lt 54; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-jump')
+          # Face the billboard's front (+X-facing surface at x=-512) and look down onto it.
+          $clientCommands.Add('+left')
           for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('setpos -448 3456 132')
-          $clientCommands.Add('setang 45 180 0')
+          $clientCommands.Add('-left')
+          $clientCommands.Add('+lookdown')
+          for ($i = 0; $i -lt 26; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-lookdown')
           $clientCommands.Add('viewpos')
           $clientCommands.Add('ent_list player')
           $clientCommands.Add('ent_info 1')
           $clientCommands.Add('status2')
+          $clientCommands.Add('echo CS_MEMORIES_ROUTE_END')
           $clientCommands.Add('echo CS_MEMORIES_CLIENT_CFG_END')
           $clientCommands | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
           Write-Host 'Runtime config generated on top of the restored base; no upstream packages or SteamCMD data were reinstalled.'
