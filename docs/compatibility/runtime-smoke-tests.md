@@ -35,3 +35,17 @@ The staged runtime still lacks a complete Counter-Strike client asset set. The l
 Do not fill this gap with unverified mirrors or repacks. A complete visual/runtime test requires legally obtained game assets under a documented permission basis. Steam ownership or technical download access alone does not establish permission to redistribute modified Valve assets. Do not ask the user to provide Steam credentials, Steam Guard codes, cookies, or session tokens.
 
 **Current status:** approved BSP/WAD source audit passed; Xash3D/ReGameDLL dedicated-server map initialization passed in Run 48; complete original client-asset loading, visual rendering, collision/navigation regression and playable-match validation remain unproven.
+
+
+## Runtime missing-client-asset inventory — 2026-12-19
+
+Run 48's staged runtime log contains **142 unique missing model/sprite paths**. The inventory is:
+- 9 player models;
+- 18 shield models;
+- 29 view-weapon models;
+- 34 world-weapon/equipment models;
+- 30 player-held weapon models;
+- 3 shell-effect models;
+- 19 sprites.
+
+These are missing from the deliberately incomplete CI staging directory used for the dedicated-server probe. They are **not** evidence that a complete licensed Counter-Strike client installation lacks the files. SteamCMD anonymous app 90 did not supply the client content. The new `tools.art_pipeline.audit_runtime_missing_assets` parser emits a deduplicated, categorized JSON inventory from the runtime log; the Dust2 workflow publishes that report with the other diagnostics. The inventory is a completeness aid, not proof of visual rendering.
