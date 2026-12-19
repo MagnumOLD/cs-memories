@@ -70,15 +70,11 @@ jobs:
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
           $clientCommands.Add('cmd jointeam 2')
-          # The VGUI appearance menu is server state; retry joinclass after it opens.
-          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 3; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('joinclass 3')
+          # Disable VGUI through the actual ReGameDLL userinfo key; classic menuselect is then accepted server-side.
+          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('menuselect 3')
+          for ($i = 0; $i -lt 10; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('menuselect 3')
           for ($i = 0; $i -lt 20; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
@@ -94,11 +90,11 @@ jobs:
           # points toward the BSP-measured billboard platform at (-448,3456,128).
           $clientCommands.Add('+back')
           $clientCommands.Add('+moveright')
-          for ($i = 0; $i -lt 66; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 77; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-back')
           $clientCommands.Add('-moveright')
           $clientCommands.Add('+moveup')
-          for ($i = 0; $i -lt 8; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-moveup')
           $clientCommands.Add('+right')
           for ($i = 0; $i -lt 6; $i++) { $clientCommands.Add('wait') }
@@ -125,7 +121,7 @@ jobs:
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
           # Keep the game view visible; runtime commands are executed from listenserver.cfg.
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','+maxplayers','32','+setinfo','_vgui_old_menus','1','+map','de_dust2','+cl_showpos','1','+wait','120','+exec','cs-memories-client.cfg')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','+maxplayers','32','+setinfo','_vgui_menus','0','+map','de_dust2','+cl_showpos','1','+wait','120','+exec','cs-memories-client.cfg')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
