@@ -102,13 +102,13 @@ jobs:
           Write-Host '--- Active CS16Client liblist.gam ---'
           Get-Content 'engine/cstrike/liblist.gam' | Write-Host
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
-          @'
-echo CS_MEMORIES_RUNTIME_CFG_BEGIN
-sv_cheats 1
-noclip
-echo CS_MEMORIES_RUNTIME_CFG_END
-toggleconsole
-'@ | Set-Content -LiteralPath 'engine/cstrike/cs_memories_runtime.cfg' -Encoding ascii
+                    @'
+          echo CS_MEMORIES_RUNTIME_CFG_BEGIN
+          sv_cheats 1
+          noclip
+          echo CS_MEMORIES_RUNTIME_CFG_END
+          toggleconsole
+          '@ | Set-Content -LiteralPath 'engine/cstrike/cs_memories_runtime.cfg' -Encoding ascii
           Write-Host 'Created delayed runtime command config: engine/cstrike/cs_memories_runtime.cfg'
 
       - name: Launch the CS16Client game client on Dust2
