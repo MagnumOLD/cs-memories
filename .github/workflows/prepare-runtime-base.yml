@@ -93,7 +93,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $archive = 'cs-memories-runtime-base.zip'
-          Compress-Archive -Path engine -DestinationPath $archive -CompressionLevel Optimal
+          Compress-Archive -Path 'engine/*' -DestinationPath $archive -CompressionLevel Optimal
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $archive" | Set-Content "$archive.sha256" -Encoding ascii
           Write-Host "Prepared base size: $((Get-Item $archive).Length) bytes"
