@@ -111,7 +111,7 @@ jobs:
           if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
           $engineDir = Split-Path $engineExe.FullName
           $runtimeLog = Join-Path $engineDir 'engine.log'
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+sv_cheats','1','+noclip','+cl_showpos','1')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+cl_showpos','1')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -147,6 +147,7 @@ jobs:
           public static class GameWindowCapture {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           '@
             $p.Refresh()
@@ -155,6 +156,17 @@ jobs:
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               Start-Sleep -Seconds 8
+              # GoldSrc runs startup +commands before the local player exists.
+              # Enable cheats and noclip through the live console after the map has loaded.
+              [GameWindowCapture]::keybd_event(0xC0, 0, 0, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              [System.Windows.Forms.SendKeys]::SendWait('sv_cheats 1{ENTER}')
+              Start-Sleep -Milliseconds 500
+              [System.Windows.Forms.SendKeys]::SendWait('noclip{ENTER}')
+              Start-Sleep -Milliseconds 700
+              [GameWindowCapture]::keybd_event(0xC0, 0, 0, [UIntPtr]::Zero)
+              Start-Sleep -Seconds 2
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
               $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -164,8 +176,8 @@ jobs:
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
-              # Inject real movement keys into the focused game window. Noclip allows controlled scouting
-              # from CT spawn toward A Long; capture each waypoint for visual/coordinate verification.
+              # Inject movement after noclip is enabled in the live, spawned session.
+              # Capture each waypoint and verify that the on-screen position changes.
               Add-Type @'
           using System;
           using System.Runtime.InteropServices;
