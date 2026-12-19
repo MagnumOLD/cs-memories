@@ -1,6 +1,6 @@
 # Параллельные рабочие потоки Counter-Strike: Memories
 
-Документ фиксирует одновременные направления разработки, их границы, зависимости и проверяемые результаты. Это рабочая схема выполнения, а не утверждение, что перечисленные функции уже реализованы.
+Документ сохраняет технические направления и результаты прежнего пакета, но текущий приоритет изменён: сначала интеграция готовой полной CS 1.6-совместимой связки. Перечисленные ниже независимые потоки не должны использоваться как повод продолжать повторную реализацию уже существующих компонентов.
 
 ## Общие правила
 
@@ -15,15 +15,25 @@
 
 ## Потоки разработки
 
-### Runtime gate — updated 2026-12-19
+### Текущий главный поток — интеграция готовой CS 1.6-совместимой связки
 
-- Dedicated-server map initialization passed with the correctly staged official app 90 Counter-Strike tree: Xash3D opened the pinned ReGameDLL `cs_amd64.so`, opened the approved `de_dust2.bsp`, spawned the map, started the 4-player server and reported `level loaded` in [Run 83](https://github.com/MagnumOLD/cs-memories/actions/runs/50427320025).
-- The old 142 missing model/sprite paths from Run 48 were a staging defect: the workflow had not copied `hlds/cstrike` into the runtime root. With the full official `cstrike` tree staged, the temporary client log enumerates the original player, weapon and sprite assets; no missing-model messages were observed in that render log.
-- A disposable x64 client module built from pinned [FWGS/hlsdk-portable](https://github.com/FWGS/hlsdk-portable/tree/b562490665c48d273f352d62228577cd003c4d92) initialized OpenGL 4.6 Compatibility, loaded Dust2 and connected to the local server. It is a CI-only generic Half-Life client, not the original CS client; it reports unsupported CS-specific HUD messages (Money, RoundTime, ScoreAttrib, etc.). Screenshot validation is being hardened in the follow-up run.
-- The original 32-bit CS client module from the official staging content opens under the pinned i386 Xash3D runtime; OpenGL and VGUI initialize and Steam API/SDL dependencies resolve, but the client crashes during `HUD_Init` in `BuyPresetManager::Reset / KeyValues::operator new`; GDB confirms the `keyvalues()` result is null (`EAX=0` at dereference). This is a KeyValues interface initialization/compatibility failure, not a missing-library failure. The i386 crash evidence is included in Run 86 artifacts. The original x64 CS client module is not present.
-- The static collision-hull audit and exact source-hash-locked baseline passed in Run 86: 8,321 clipnodes, 2,149 referenced collision planes, 43 models, and model roots for hulls 1–3. A new point-in-expanded-hull test then checked all 40 CT/T spawn origins: hull 1 and hull 2 both returned `CONTENTS_EMPTY` for every spawn (0 solid spawns); the CI gate passed in Run 93. These checks protect the collision graph and spawn placement, but do not prove movement, jumping, crouching, navigation or line-of-sight.
-- The full asset-pipeline suite passed 107 tests on Python 3.11, 3.12 and 3.13 across Windows and Linux in [Run 246](https://github.com/MagnumOLD/cs-memories/actions/runs/50428818739).
+**Цель:** выбрать и подключить существующий полный пакет CS 1.6 на Xash3D, не создавая заново его компоненты.
 
+Кандидат для проверки: Xash3D FWGS + CS16Client + ReGameDLL_CS + оригинальные игровые ресурсы.
+
+Работы:
+- сравнить существующие готовые сборки и выбрать наиболее полную и воспроизводимую;
+- закрепить точные upstream URL, commit/tag, параметры сборки, платформы, зависимости и лицензии;
+- собрать компоненты в согласованный единый пакет;
+- проверить клиентский запуск, оригинальные карты/модели/звуки/анимации, HUD/VGUI, меню, оружие, покупку, экономику, раунды, ботов и сетевые сценарии;
+- сохранить все существующие BSP/WAD/MDL инструменты и эталоны;
+- выявить только реальные пробелы, которые нельзя закрыть настройкой или upstream-компонентом.
+
+**Важно о прежних runtime-проверках:** dedicated-server Dust2 load и временный HLSDK renderer harness являются полезными историческими результатами, но не заменяют клиентский тест выбранной CS 1.6-связки. Диагностика оригинального Valve client.so больше не является обязательным блокирующим направлением.
+
+### Статус прежних потоков
+
+Аудиты карт, текстур, UV, моделей, геометрии, коллизий, renderer feasibility и CI сохраняются. Их выполнение продолжается в контексте модернизации выбранной основы, а не как отдельная разработка второй игры.
 
 ### 1. Текстуры и материалы
 
@@ -198,17 +208,18 @@
 
 ## Очерёдность ближайших пакетов
 
-Ниже — параллельные пакеты, а не последовательные этапы:
+Пакеты выполняются в следующем порядке:
 
-| Пакет | Потоки | Проверяемый результат |
+| Пакет | Содержание | Проверяемый результат |
 |---|---|---|
-| A. Dust2 source lock | 1, 2, 3, 4 | BSP↔WAD reconciliation, entity baseline, texture/UV catalog |
-| B. Model foundation | 3, 5, 8 | MDL animation/attachment parser tests и расширенный geometry report |
-| C. Renderer feasibility | 6, 7, 8 | карта upstream renderer extension points, прототипный план и build constraints |
-| D. Runtime compatibility | 7, 8 | smoke-test harness и согласованные runtime package checks |
-| E. Visual production setup | 1, 2, 3, 4, 5 | шаблоны manifests, landmark review и правила приёмки первых ассетов |
+| A. Выбор готовой основы | Сравнить готовые Xash3D/CS 1.6-связки, версии, лицензии и полноту | Зафиксирован конкретный upstream-набор |
+| B. Единая сборка | Закрепить версии, зависимости, ABI и сборочные параметры | Воспроизводимый согласованный пакет |
+| C. Полная runtime-приёмка | Карты, модели, оружие, звук, анимации, HUD, меню, раунды | Подтверждённый базовый игровой цикл |
+| D. Боты и сеть | Проверить существующие возможности выбранной связки | Матрица работающих сценариев и подтверждённых ограничений |
+| E. Интеграция CS Memories | Подключить основу к текущим инструментам и CI | Единая структура проекта без потери наработок |
+| F. Модернизация | Renderer, материалы, освещение, ресурсы и производительность | Проверяемые улучшения поверх работающей игры |
 
-Пакеты A–E выполняются одновременно там, где нет прямой зависимости. Approved BSP теперь воспроизводимо извлекается по exact SHA-256 в CI, поэтому map-specific source audit больше не заблокирован; сравнение с модернизированным candidate BSP начнётся после появления candidate map.
+Не начинать собственную реализацию подсистем, пока пакет A–D не показал конкретный отсутствующий функционал.
 
 ## Контроль интеграции
 
