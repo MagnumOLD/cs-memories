@@ -408,8 +408,38 @@ jobs:
           fi
           echo "Runtime map-load smoke test passed: ReGameDLL opened, Dust2 BSP spawned, server level initialized." | tee -a "$log"
 
-      - name: Probe x64 client rendering (diagnostic; official CS client module is i386)
-        continue-on-error: true
+      - name: Checkout pinned open-source HLSDK client harness
+        uses: actions/checkout@v4
+        with:
+          repository: FWGS/hlsdk-portable
+          ref: b562490665c48d273f352d62228577cd003c4d92
+          token: ${{ github.token }}
+          path: work/hlsdk-portable
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Build temporary x64 GoldSrc client module for renderer validation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$GITHUB_WORKSPACE/work/runtime"
+          source="$GITHUB_WORKSPACE/work/hlsdk-portable"
+          build="$GITHUB_WORKSPACE/work/hlsdk-portable/build-x64"
+          cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$root" -DBUILD_CLIENT=ON -DBUILD_SERVER=OFF -D64BIT=ON -DGAMEDIR=cstrike -DCLIENT_INSTALL_DIR=cl_dlls -DGOLDSOURCE_SUPPORT=OFF
+          cmake --build "$build" --parallel 2
+          cmake --install "$build"
+          client="$root/cstrike/cl_dlls/client_amd64.so"
+          test -s "$client"
+          readelf -h "$client" | grep -q 'Class:.*ELF64'
+          readelf -h "$client" | grep -q 'Machine:.*Advanced Micro Devices X86-64'
+          if LD_LIBRARY_PATH="$root" ldd "$client" 2>&1 | grep -q 'not found'; then
+            LD_LIBRARY_PATH="$root" ldd "$client" >&2 || true
+            exit 1
+          fi
+          echo "Temporary HLSDK client harness built: $(sha256sum "$client" | awk '{print $1}')"
+          echo "Source commit: b562490665c48d273f352d62228577cd003c4d92; this module is CI-only and is not the original Counter-Strike client."
+
+      - name: Render Dust2 with temporary x64 HLSDK client harness
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -422,9 +452,10 @@ jobs:
           (
             cd "$root"
             xvfb-run -a -s "-screen 0 1280x720x24" \
-              timeout --signal=TERM --kill-after=5s 30s \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
                 SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+                strace -ff -s 256 -o "$root/client-x64.strace" -e trace=process,file,write \
+                timeout --signal=TERM --kill-after=5s 30s \
                 ./xash3d -game cstrike -dev 4 -log -condebug \
                 -nointro -width 1280 -height 720 -windowed \
                 +map de_dust2 +wait +wait +screenshot +r_info
@@ -447,6 +478,10 @@ jobs:
           if [[ ! -s "$screenshot" ]]; then
             echo "Client did not produce the requested in-game Dust2 screenshot." | tee -a "$client_log"
             cat "$client_log"
+            exit 1
+          fi
+          if ! grep -hEq 'open(at)?[(].*cstrike/cl_dlls/client_amd64[.]so.*[)] = [0-9]+' "$root"/client-x64.strace*; then
+            echo "The temporary x64 HLSDK client module was not opened by Xash3D." | tee -a "$client_log"
             exit 1
           fi
           python - "$screenshot" <<'PY'
@@ -477,7 +512,9 @@ jobs:
           PY
           sha256sum "$screenshot" | tee -a "$client_log"
           rm -f "$screenshot"
-          echo "Client render probe passed: OpenGL initialized, Dust2 loaded, and a non-blank frame was captured in the ephemeral runner (image not published)." | tee -a "$client_log"
+          python -m tools.art_pipeline.audit_runtime_missing_assets "$client_log" --json "$reports/de_dust2-client-x64-missing-assets.json"
+          rm -f "$root/cstrike/cl_dlls/client_amd64.so"
+          echo "Xash3D x64 rendered Dust2 with a temporary generic HLSDK client harness. This validates engine/BSP rendering only, not the original CS client, HUD or weapon logic." | tee -a "$client_log"
 
       - name: Download exact-pinned Xash3D Linux i386 build
         uses: actions/download-artifact@v4
