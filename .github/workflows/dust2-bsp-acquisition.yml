@@ -454,29 +454,30 @@ jobs:
           root="$GITHUB_WORKSPACE/work/runtime"
           reports="$GITHUB_WORKSPACE/work/dust2-bsp/reports"
           client_log="$reports/de_dust2-client-render.log"
-          screenshot="$root/cstrike/scrshots/de_dust2_shot0000.png"
+          screenshot="$root/cstrike/scrshots/_shot0000.png"
           rm -f "$screenshot"
           set +e
           (
             cd "$root"
+            set -- -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +fps_max 30 +map de_dust2
+            for _ in {1..90}; do set -- "$@" +wait; done
+            set -- "$@" +screenshot +r_info
             xvfb-run -a -s "-screen 0 1280x720x24" \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
                 SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
                 strace -ff -s 256 -o "$root/client-x64.strace" -e trace=process,file,write \
-                timeout --signal=TERM --kill-after=5s 30s \
-                ./xash3d -game cstrike -dev 4 -log -condebug \
-                -nointro -width 1280 -height 720 -windowed \
-                +map de_dust2 +wait +wait +screenshot +r_info
+                timeout --signal=TERM --kill-after=5s 20s \
+                ./xash3d "$@"
           ) > "$client_log" 2>&1
           client_status=$?
           set -e
           echo "client_runtime_exit_code=$client_status" | tee -a "$client_log"
-          if [[ "$client_status" -ne 124 ]]; then
-            echo "Client did not remain alive for the 30-second render probe (status=$client_status)." | tee -a "$client_log"
+          if [[ "$client_status" -ne 0 && "$client_status" -ne 124 && "$client_status" -ne 137 ]]; then
+            echo "Client render process exited unexpectedly (status=$client_status)." | tee -a "$client_log"
             cat "$client_log"
             exit 1
           fi
-          for marker in "GL_VENDOR:" "GL_RENDERER:" "GL_VERSION:" "Spawn Server: de_dust2" "level loaded at"; do
+          for marker in "GL_VENDOR:" "GL_RENDERER:" "GL_VERSION:" "Spawn Server: de_dust2" "level loaded at" "client connected"; do
             if ! grep -Fq "$marker" "$client_log"; then
               echo "Client render probe missing required marker: $marker" | tee -a "$client_log"
               cat "$client_log"
@@ -486,6 +487,24 @@ jobs:
           if [[ ! -s "$screenshot" ]]; then
             echo "Client did not produce the requested in-game Dust2 screenshot." | tee -a "$client_log"
             cat "$client_log"
+            exit 1
+          fi
+          python - "$client_log" <<'PY'
+          import sys
+          from pathlib import Path
+
+          log = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          level_loaded = log.find("level loaded at")
+          screenshot_written = log.find("Write scrshots/_shot0000.png")
+          if level_loaded < 0 or screenshot_written < level_loaded:
+              raise SystemExit("Screenshot was not captured after the Dust2 level finished loading")
+          PY
+          if ! grep -hEq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*[)] = [0-9]+' "$root"/client-x64.strace*; then
+            echo "The x64 client did not open the approved Dust2 BSP." | tee -a "$client_log"
+            exit 1
+          fi
+          if ! grep -hEq 'open(at)?[(].*cstrike/dlls/cs_amd64[.]so.*[)] = [0-9]+' "$root"/client-x64.strace*; then
+            echo "The x64 local server did not open the pinned ReGameDLL." | tee -a "$client_log"
             exit 1
           fi
           if ! grep -hEq 'open(at)?[(].*cstrike/cl_dlls/client_amd64[.]so.*[)] = [0-9]+' "$root"/client-x64.strace*; then
