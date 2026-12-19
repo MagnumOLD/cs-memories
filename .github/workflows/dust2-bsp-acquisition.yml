@@ -556,7 +556,7 @@ jobs:
           set -Eeuo pipefail
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y libc6:i386 libstdc++6:i386 libgcc-s1:i386 libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libx11-6:i386 libxext6:i386 libxrandr2:i386 libxcursor1:i386 libxi6:i386 libxss1:i386 libxfixes3:i386 libxrender1:i386 libxkbcommon0:i386 libasound2:i386 libpulse0:i386 libudev1:i386 libdbus-1-3:i386 libsdl2-2.0-0:i386 libfreetype6:i386 libopus0:i386 libvorbis0a:i386 libvorbisfile3:i386 libogg0:i386 libbz2-1.0:i386
+          sudo apt-get install -y libc6:i386 libstdc++6:i386 libgcc-s1:i386 libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libx11-6:i386 libxext6:i386 libxrandr2:i386 libxcursor1:i386 libxi6:i386 libxss1:i386 libxfixes3:i386 libxrender1:i386 libxkbcommon0:i386 libasound2:i386 libpulse0:i386 libudev1:i386 libdbus-1-3:i386 libsdl2-2.0-0:i386 libfreetype6:i386 libopus0:i386 libvorbis0a:i386 libvorbisfile3:i386 libogg0:i386 libbz2-1.0:i386 gdb
           archive="$GITHUB_WORKSPACE/work/xash3d-i386-artifact/xash3d-fwgs-linux-i386.tar.gz"
           test -s "$archive"
           expected_i386_sha256="3421dc9c19958fb31b0a898e0682ac7f071d326c90ba86bd1dba5475b73ef114"
@@ -638,6 +638,32 @@ jobs:
               if grep -hEq 'open(at)?[(].*cstrike/cl_dlls/client[.]so.*[)] = [0-9]+' "$root_i386"/client.strace*; then
                 echo "strace confirms the original client.so was opened before the crash." | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-crash.txt"
               fi
+              # Reproduce under GDB to capture the actual faulting instruction,
+              # complete stack, registers and loaded module mappings. The first
+              # run's symbol names alone are not enough to establish root cause.
+              gdb_report="$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-gdb.txt"
+              set +e
+              (
+                cd "$root_i386"
+                xvfb-run -a -s "-screen 0 1280x720x24" env LD_LIBRARY_PATH="$root_i386" SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+                  gdb --batch --quiet \
+                    -ex "set pagination off" \
+                    -ex "set print thread-events off" \
+                    -ex run \
+                    -ex "printf \\\\n===== BACKTRACE FULL =====\\\\n" \
+                    -ex "bt full" \
+                    -ex "printf \\\\n===== REGISTERS =====\\\\n" \
+                    -ex "info registers" \
+                    -ex "printf \\\\n===== FAULT INSTRUCTION =====\\\\n" \
+                    -ex "x/24i \\$eip" \
+                    -ex "printf \\\\n===== PROCESS MAPPINGS =====\\\\n" \
+                    -ex "info proc mappings" \
+                    --args ./xash3d -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +map de_dust2 +wait +wait +screenshot +r_info
+              ) > "$gdb_report" 2>&1
+              gdb_status=$?
+              set -e
+              echo "gdb_exit_code=$gdb_status" >> "$gdb_report"
+              grep -E 'Program received signal|#0 |#1 |#2 |#3 |BuyPresetManager|KeyValues|HUD_Init|SIGSEGV|Cannot access memory|No such file' "$gdb_report" | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-crash.txt" || true
               exit 0
             fi
             echo "Original i386 client did not remain alive for the 30-second render probe." | tee -a "$client_log"
