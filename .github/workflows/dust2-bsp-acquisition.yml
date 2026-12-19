@@ -674,6 +674,14 @@ jobs:
                     -ex "disassemble /r _ZN9KeyValuesnwEj" \
                     -ex "disassemble /r _Z9keyvaluesv" \
                     -ex "p/x g_pKeyValuesInterface" \
+                    -ex "p/x vgui2::g_pVGuiInterface" \
+                    -ex "p/x vgui2::g_pPanelInterface" \
+                    -ex "p/x vgui2::g_pSurfaceInterface" \
+                    -ex "p/x vgui2::g_pSchemeInterface" \
+                    -ex "p/x vgui2::g_pInputInterface" \
+                    -ex "p/x vgui2::g_pSystemInterface" \
+                    -ex "p/x vgui2::g_pLocalizeInterface" \
+                    -ex "p/x g_pFullFileSystem" \
                     -ex "info address g_pKeyValuesInterface" \
                     -ex "info sharedlibrary" \
                     -ex 'x/24i $eip' \
