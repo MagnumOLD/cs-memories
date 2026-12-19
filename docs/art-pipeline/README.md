@@ -174,3 +174,16 @@ python -m tools.art_pipeline.validate_bsp_collision_baseline \
 ```
 
 The approved source contains 8,321 clipnodes, 2,149 referenced collision planes and 43 BSP models. The exact collision signature passed in Run 86. This is a static collision-graph regression gate; it does not prove player movement, crouch/standing hull behavior, navigation, line-of-sight or a playable match.
+
+
+## Player spawn clearance against expanded BSP hulls
+
+The BSP inspector records point contents for each player spawn origin against collision hulls 1, 2 and 3. Validate that all 40 approved Dust2 spawns are outside `CONTENTS_SOLID` for standing and crouched player hulls:
+```sh
+python -m tools.art_pipeline.validate_bsp_spawn_clearance \
+  work/reports/de_dust2-original.json \
+  --expected-spawns 40 \
+  --json work/reviews/de_dust2-spawn-clearance-validation.json
+```
+
+The approved source passes with 40/40 empty points in hulls 1 and 2. This catches spawns placed inside solid expanded hulls; it is not an in-game movement or navigation test.
