@@ -102,6 +102,14 @@ jobs:
           Write-Host '--- Active CS16Client liblist.gam ---'
           Get-Content 'engine/cstrike/liblist.gam' | Write-Host
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
+          @'
+echo CS_MEMORIES_RUNTIME_CFG_BEGIN
+sv_cheats 1
+noclip
+echo CS_MEMORIES_RUNTIME_CFG_END
+toggleconsole
+'@ | Set-Content -LiteralPath 'engine/cstrike/cs_memories_runtime.cfg' -Encoding ascii
+          Write-Host 'Created delayed runtime command config: engine/cstrike/cs_memories_runtime.cfg'
 
       - name: Launch the CS16Client game client on Dust2
         shell: pwsh
@@ -113,7 +121,7 @@ jobs:
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
           # -toconsole starts with the console open; +map keeps the requested map launch.
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-toconsole','+map','de_dust2','+cl_showpos','1')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-toconsole','+map','de_dust2','+cl_showpos','1','+wait','180','+exec','cs_memories_runtime.cfg')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -166,17 +174,25 @@ jobs:
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
-              # The console is already open because the engine was started with -toconsole.
-              # Do not toggle it with a guessed keyboard-layout key or re-set sv_cheats:
-              # Xash3D automatically sets sv_cheats=1 when host.developer is nonzero.
-              [System.Windows.Forms.SendKeys]::SendWait('noclip{ENTER}')
-              Start-Sleep -Milliseconds 700
-              $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
-              if ($currentLog -notmatch 'ucmd->noclip\(\)') { throw 'The engine log did not confirm noclip activation.' }
-              [System.Windows.Forms.SendKeys]::SendWait('toggleconsole{ENTER}')
+              # The delayed config is queued after map load; it avoids synthetic keyboard/console input.
+              $commandDeadline = [DateTime]::UtcNow.AddSeconds(8)
+              $commandsConfirmed = $false
+              while ([DateTime]::UtcNow -lt $commandDeadline) {
+                Start-Sleep -Milliseconds 250
+                $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+                if ($currentLog -match 'CS_MEMORIES_RUNTIME_CFG_BEGIN' -and
+                    $currentLog -match 'CS_MEMORIES_RUNTIME_CFG_END' -and
+                    $currentLog -match 'ucmd->noclip\(\)') {
+                  $commandsConfirmed = $true
+                  break
+                }
+              }
+              if (-not $commandsConfirmed) {
+                throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
+              }
               Start-Sleep -Milliseconds 700
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              # noclip is now confirmed active; inject movement into the focused game.
+              # noclip activation is confirmed by the engine log; now inject movement and capture waypoints.
               Add-Type @'
           using System;
           using System.Runtime.InteropServices;
