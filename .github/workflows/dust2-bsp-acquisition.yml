@@ -230,6 +230,11 @@ jobs:
             cp "$regamedll_source" "$GITHUB_WORKSPACE/work/cs_amd64.regamedll.so"
             mkdir -p "$root/cstrike"
             cp -a "$GITHUB_WORKSPACE/work/hlds/cstrike/." "$root/cstrike/"
+            if [[ -d "$root/cstrike/cl_dlls" ]]; then
+              echo "Keeping 32-bit SteamCMD client modules out of the Linux x64 runtime; they are reserved for a matching i386 engine probe." | tee -a "$log"
+              mkdir -p "$GITHUB_WORKSPACE/work/cstrike-i386-client-modules"
+              mv "$root/cstrike/cl_dlls" "$GITHUB_WORKSPACE/work/cstrike-i386-client-modules/"
+            fi
             mkdir -p "$root/cstrike/dlls"
             cp "$GITHUB_WORKSPACE/work/cs_amd64.regamedll.so" "$root/cstrike/dlls/cs_amd64.so"
             regamedll_sha_after="$(sha256sum "$root/cstrike/dlls/cs_amd64.so" | awk '{print $1}')"
