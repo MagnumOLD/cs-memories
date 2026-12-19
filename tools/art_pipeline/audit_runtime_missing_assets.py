@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 
-MISSING_MODEL = re.compile(r"Could not load model\\s+([^\\s]+)\\s+from disk", re.IGNORECASE)
+MISSING_MODEL = re.compile(r"Could not load model\s+([^\s]+)\s+from disk", re.IGNORECASE)
 
 
 def classify_asset(path: str) -> str:
-    normalized = path.replace("\\\\", "/").lower()
+    normalized = path.replace("\\", "/").lower()
     if normalized.startswith("sprites/"):
         return "sprite"
     if normalized.startswith("models/player/"):
@@ -59,7 +59,7 @@ def main() -> int:
     args = parser.parse_args()
     report = inventory_missing_assets(args.runtime_log.read_text(encoding="utf-8", errors="replace"))
     args.json.parent.mkdir(parents=True, exist_ok=True)
-    args.json.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: report[key] for key in ("unique_missing_asset_count", "category_counts")}, indent=2))
     return 0
 
