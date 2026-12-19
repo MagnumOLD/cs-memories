@@ -159,3 +159,18 @@ The reconciliation is case-insensitive and reports matched, missing, and unused 
 ## Cross-platform validation status (2026-12-19)
 
 The expanded asset-pipeline test matrix completed successfully in [workflow run 50413966696](https://github.com/MagnumOLD/cs-memories/actions/runs/50413966696): Windows and Ubuntu, Python 3.11, 3.12 and 3.13. All six jobs passed module compilation and all 77 unit tests, including animated WAD name preservation, BSP external face-reference accounting, per-texture face-area/world-bounds/UV aggregation, BSP UV landmark-to-face matching, WAD provenance, gameplay invariants, MDL animation RLE and motion comparison, texture duplicate analysis, provenance-checked contact sheets, material-sidecar schema checks, and optional material-map SHA-256 verification. This validates the tooling suite on those runners; it does not replace running the map-specific audit against the approved Dust2 BSP and candidate map.
+
+
+## Collision hull regression baseline
+
+The BSP v30 inspector now parses planes, render nodes, clipnodes, leaves, marksurfaces and visibility offsets; it checks references, bounds and reachable tree cycles. For the approved Dust2 source, [collision-baseline.json](landmarks/de_dust2/collision-baseline.json) pins the clipnode graph, planes referenced by collision hulls, all per-model hull 1–3 roots, and reachable topology.
+
+Validate an observed BSP report:
+```sh
+python -m tools.art_pipeline.validate_bsp_collision_baseline \
+  work/reports/de_dust2-original.json \
+  --baseline docs/art-pipeline/landmarks/de_dust2/collision-baseline.json \
+  --json work/reviews/de_dust2-collision-baseline-validation.json
+```
+
+The approved source contains 8,321 clipnodes, 2,149 referenced collision planes and 43 BSP models. The exact collision signature passed in Run 83. This is a static collision-graph regression gate; it does not prove player movement, crouch/standing hull behavior, navigation, line-of-sight or a playable match.
