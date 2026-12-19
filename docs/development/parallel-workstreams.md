@@ -19,7 +19,8 @@
 
 - Run 48 (`d5b4333`) passed end-to-end: exact-hash approved BSP acquisition, WAD reconciliation, baseline gameplay self-audit, texture catalog, UV landmark matching, heuristic material generation, and real Xash3D/ReGameDLL dedicated-server map initialization.
 - Runtime log confirms `cs_amd64.so` opened, `de_dust2.bsp` spawned, 4-player server started, and level loaded in 0.90 seconds.
-- This is not a visual/client acceptance result: numerous Counter-Strike player, weapon and sprite assets are still missing from the CI runtime. Rendering, collision/navigation regression and playable-match validation remain open.
+- This is not a visual/client acceptance result: Run 48's staged runtime log contains 142 unique missing model/sprite paths (9 player, 18 shield, 29 view-weapon, 34 world/equipment, 30 player-weapon, 3 shell-effect, 19 sprite). A categorized log parser now publishes a JSON inventory; these files are missing from the CI staging directory, not proven missing from a complete licensed installation. Rendering, collision/navigation regression and playable-match validation remain open.
+- The full asset-pipeline suite passed 90 tests on Python 3.11, 3.12 and 3.13 across Windows and Linux in [Run 229](https://github.com/MagnumOLD/cs-memories/actions/runs/50423677272).
 
 ### 1. Текстуры и материалы
 
@@ -138,7 +139,7 @@
 - создать измеримые GPU/CPU/frame-time тестовые сцены.
 
 Результаты:
-- renderer feasibility report с конкретными upstream точками интеграции;
+- renderer feasibility report с конкретными upstream точками интеграции; pinned-source API audit подтвердил `REF_API_VERSION 20`, `CL_RENDER_INTERFACE_VERSION 37`, lifecycle в `engine/client/dll_int/ref_common.c`, world/brush path в `ref/gl/gl_rsurf.c` и compatibility immediate-mode calls; shader prototype пока не реализован;
 - draft material-sidecar schema/template с source hashes, PBR channels, color spaces, normal-map convention и legacy fallback;
 - deterministic heuristic material-map generator; первый `-0csSandWall` starter pack 512×960 создан, но sidecar остаётся `in_progress`;
 - архитектурная схема и ADR до крупных изменений;
@@ -162,6 +163,7 @@
 Результаты:
 - архитектурно согласованные платформенные пакеты;
 - runtime smoke-test reports;
+- categorized missing-client-asset inventory from actual runtime logs (142 unique paths in Run 48's incomplete CI staging);
 - таблица подтверждённой/неподтверждённой совместимости;
 - сценарии игровых регрессионных тестов.
 
