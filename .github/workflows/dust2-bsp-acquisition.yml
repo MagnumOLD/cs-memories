@@ -166,6 +166,24 @@ jobs:
           root="$GITHUB_WORKSPACE/work/runtime"
           log="$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
           touch "$log"
+
+          # Fetch only Valve-published free dedicated-server content; no third-party game mirrors.
+          steamcmd_dir="$GITHUB_WORKSPACE/work/steamcmd"
+          mkdir -p "$steamcmd_dir" "$GITHUB_WORKSPACE/work/hlds"
+          curl --fail --location --retry 3 --retry-all-errors https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz --output "$GITHUB_WORKSPACE/work/steamcmd_linux.tar.gz"
+          tar -xzf "$GITHUB_WORKSPACE/work/steamcmd_linux.tar.gz" -C "$steamcmd_dir"
+          set +e
+          (cd "$steamcmd_dir" && ./steamcmd.sh +force_install_dir "$GITHUB_WORKSPACE/work/hlds" +login anonymous +app_update 90 validate +quit) 2>&1 | tee "$GITHUB_WORKSPACE/work/hlds-steamcmd.log"
+          hlds_status=${PIPESTATUS[0]}
+          set -e
+          echo "official_hlds_steamcmd_exit=$hlds_status" | tee -a "$log"
+          if [[ -d "$GITHUB_WORKSPACE/work/hlds/valve" ]]; then
+            echo "Official SteamCMD valve content inventory:" | tee -a "$log"
+            find "$GITHUB_WORKSPACE/work/hlds/valve" -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -160 | tee -a "$log"
+            cp -a "$GITHUB_WORKSPACE/work/hlds/valve/." "$root/valve/" 2>/dev/null || true
+          else
+            echo "SteamCMD did not provide a valve directory; no third-party game archive fallback will be used." | tee -a "$log"
+          fi
           {
             echo "Runtime root: $root"
             echo "Runtime package file listing:"
