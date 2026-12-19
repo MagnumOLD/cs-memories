@@ -13,7 +13,7 @@ class Dust2LandmarkManifestTests(unittest.TestCase):
     def test_all_manifests_are_locked_to_exact_source_texture_hashes(self):
         files = sorted(
             path for path in LANDMARK_DIR.glob("*.json")
-            if path.name != "expected-bsp-surface-status.json"
+            if path.name not in {"expected-bsp-surface-status.json", "collision-baseline.json"}
         )
         self.assertEqual(len(files), 7)
         seen_names = set()
