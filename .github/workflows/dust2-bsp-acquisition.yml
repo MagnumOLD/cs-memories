@@ -12,6 +12,7 @@ on:
       - "tools/art_pipeline/match_uv_landmarks.py"
       - "tools/art_pipeline/validate_landmark_surface_baseline.py"
       - "tools/art_pipeline/audit_runtime_missing_assets.py"
+      - "tools/art_pipeline/validate_landmark_surface_baseline.py"
       - "tests/test_match_uv_landmarks.py"
       - "tests/test_landmark_surface_baseline.py"
       - "tests/test_dust2_landmark_manifests.py"
@@ -368,6 +369,76 @@ jobs:
             exit 1
           fi
           echo "Runtime map-load smoke test passed: ReGameDLL opened, Dust2 BSP spawned, server level initialized." | tee -a "$log"
+
+      - name: Launch the actual Xash3D client and render a Dust2 frame
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$GITHUB_WORKSPACE/work/runtime"
+          reports="$GITHUB_WORKSPACE/work/dust2-bsp/reports"
+          client_log="$reports/de_dust2-client-render.log"
+          screenshot="$root/cstrike/scrshots/de_dust2_shot0000.png"
+          rm -f "$screenshot"
+          set +e
+          (
+            cd "$root"
+            xvfb-run -a -s "-screen 0 1280x720x24" \
+              timeout --signal=TERM --kill-after=5s 30s \
+              env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
+                SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+                ./xash3d -game cstrike -dev 4 -console -log -condebug \
+                -nointro -width 1280 -height 720 -windowed \
+                +map de_dust2 +wait +wait +screenshot +r_info
+          ) > "$client_log" 2>&1
+          client_status=$?
+          set -e
+          echo "client_runtime_exit_code=$client_status" | tee -a "$client_log"
+          if [[ "$client_status" -ne 124 ]]; then
+            echo "Client did not remain alive for the 30-second render probe (status=$client_status)." | tee -a "$client_log"
+            cat "$client_log"
+            exit 1
+          fi
+          for marker in "GL_VENDOR:" "GL_RENDERER:" "GL_VERSION:" "Spawn Server: de_dust2" "level loaded at"; do
+            if ! grep -Fq "$marker" "$client_log"; then
+              echo "Client render probe missing required marker: $marker" | tee -a "$client_log"
+              cat "$client_log"
+              exit 1
+            fi
+          done
+          if [[ ! -s "$screenshot" ]]; then
+            echo "Client did not produce the requested in-game Dust2 screenshot." | tee -a "$client_log"
+            cat "$client_log"
+            exit 1
+          fi
+          python - "$screenshot" <<'PY'
+          import sys
+          from pathlib import Path
+          from PIL import Image, ImageStat
+
+          path = Path(sys.argv[1])
+          with Image.open(path) as source:
+              image = source.convert("RGB")
+              width, height = image.size
+              stats = ImageStat.Stat(image)
+              unique_colors = len(image.getcolors(maxcolors=2_000_000) or [])
+              non_black = sum(1 for pixel in image.getdata()
+                              if max(pixel) > 18)
+              ratio = non_black / (width * height)
+              print({
+                  "screenshot": path.name,
+                  "dimensions": [width, height],
+                  "channel_stddev": [round(value, 3) for value in stats.stddev],
+                  "unique_colors_capped": unique_colors,
+                  "non_black_pixel_ratio": round(ratio, 4),
+              })
+              if width < 640 or height < 480:
+                  raise SystemExit("Rendered frame is below the minimum resolution")
+              if max(stats.stddev) < 8 or unique_colors < 64 or ratio < 0.05:
+                  raise SystemExit("Rendered frame appears blank or lacks meaningful scene variation")
+          PY
+          sha256sum "$screenshot" | tee -a "$client_log"
+          rm -f "$screenshot"
+          echo "Client render probe passed: OpenGL initialized, Dust2 loaded, and a non-blank frame was captured in the ephemeral runner (image not published)." | tee -a "$client_log"
 
       - name: Upload source audit reports only (never the BSP or WAD binaries)
         if: always()
