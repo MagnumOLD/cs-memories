@@ -59,7 +59,7 @@ jobs:
           set yb_quota 0
           set bot_quota 0
           '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
-          # Use Xash3D entity tools for a deterministic placement; do not rely on queued movement keys.
+          # Spawn as a normal CT and navigate with ordinary player movement; no noclip or teleport.
           $clientCommands = @(
             'echo CS_MEMORIES_CLIENT_CFG_BEGIN'
             'name CS-Memories'
@@ -70,17 +70,29 @@ jobs:
             'wait'
             'wait'
             'joinclass 1'
-            'wait'
-            'wait'
-            'wait'
-            'noclip'
-            'ent_list player'
-            'ent_fire 1 set origin "-448 3392 128"'
-            'ent_fire 1 set angles "0 -100 0"'
+            'wait 300'
+            'echo CS_MEMORIES_CT_SPAWN_READY'
+            '+forward'
+            'wait 90'
+            '-forward'
+            '+right'
+            'wait 45'
+            '-right'
+            '+forward'
+            'wait 120'
+            '-forward'
+            '+left'
+            'wait 35'
+            '-left'
+            '+forward'
+            'wait 90'
+            '-forward'
+            'wait 30'
             'viewpos'
+            'ent_list player'
             'ent_info 1'
             'status2'
-            'echo CS_MEMORIES_ROUTE_END'
+            'echo CS_MEMORIES_WALK_ROUTE_END'
             'echo CS_MEMORIES_CLIENT_CFG_END'
           )
           $clientCommands | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
@@ -173,7 +185,7 @@ jobs:
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
 
               # Xash3D buffers engine.log while running, so never wait for log markers here.
-              # The in-engine listenserver.cfg owns team selection, noclip and movement timing.
+              # The in-engine client config owns CT spawn and ordinary movement timing.
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               New-Item -ItemType Directory -Force -Path screenshots | Out-Null
               function Save-GameFrame([string]$name) {
@@ -192,10 +204,10 @@ jobs:
               Start-Sleep -Seconds 8
               Save-GameFrame '00-initial-live-frame'
               Start-Sleep -Seconds 5
-              Save-GameFrame '01-at-a-long-advertisement'
+              Save-GameFrame '01-after-normal-player-movement'
               Start-Sleep -Seconds 5
-              Save-GameFrame '02-position-stability-check'
-              Write-Host 'Captured live frames after entity-tool placement.'
+              Save-GameFrame '02-walked-position-check'
+              Write-Host 'Captured live frames during/after ordinary CT player movement.'
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
               Add-Type -AssemblyName System.Drawing
