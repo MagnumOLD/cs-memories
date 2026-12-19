@@ -316,7 +316,10 @@ jobs:
           set +e
           (
             cd "$root"
-            env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2
+            xvfb-run -a -s "-screen 0 1280x720x24" \
+              env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 \
+              strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal \
+              timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
