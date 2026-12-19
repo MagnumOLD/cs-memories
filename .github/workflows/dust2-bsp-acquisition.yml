@@ -345,7 +345,7 @@ jobs:
             cd "$root"
             xvfb-run -a -s "-screen 0 1280x720x24" \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 \
-              strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal \
+              strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=open,openat,execve,network,signal \
               timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
@@ -465,7 +465,7 @@ jobs:
             xvfb-run -a -s "-screen 0 1280x720x24" \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
                 SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
-                strace -ff -s 256 -o "$root/client-x64.strace" -e trace=process,file,write \
+                strace -ff -s 256 -o "$root/client-x64.strace" -e trace=open,openat,execve \
                 timeout --signal=TERM --kill-after=5s 20s \
                 ./xash3d "$@"
           ) > "$client_log" 2>&1
@@ -623,7 +623,7 @@ jobs:
           set +e
           (
             cd "$root_i386"
-            xvfb-run -a -s "-screen 0 1280x720x24" env LD_LIBRARY_PATH="$root_i386" SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 strace -ff -s 256 -o "$root_i386/client.strace" -e trace=process,file,write timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +map de_dust2 +wait +wait +screenshot +r_info
+            xvfb-run -a -s "-screen 0 1280x720x24" env LD_LIBRARY_PATH="$root_i386" SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 strace -ff -s 256 -o "$root_i386/client.strace" -e trace=open,openat,execve timeout --signal=TERM --kill-after=5s 30s ./xash3d -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +map de_dust2 +wait +wait +screenshot +r_info
           ) > "$client_log" 2>&1
           client_status=$?
           set -e
