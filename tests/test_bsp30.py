@@ -1,6 +1,6 @@
 import struct, tempfile, unittest, hashlib
 from pathlib import Path
-from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINFO, FACE
+from tools.art_pipeline.bsp30 import inspect_bsp, Bsp30Error, LUMP_COUNT, TEXINFO, FACE, _point_contents
 
 def make_bsp(path, entity_blob=None, model_blob=None):
     lumps = [b""] * LUMP_COUNT
@@ -102,6 +102,38 @@ class BspTests(unittest.TestCase):
             summary = inspect_bsp(path)["entity_summary"]
             self.assertEqual(summary["bomb_targets"][0]["brush_model"]["bounds_min"], [-64.0,-32.0,0.0])
             self.assertEqual(summary["buy_zones"][0]["brush_model"]["bounds_max"], [64.0,32.0,96.0])
+
+    def test_point_contents_uses_expanded_collision_hull(self):
+        planes = [(0.0, 0.0, 1.0, 0.0, 2)]
+        clipnodes = [(0, -2, -1)]
+        self.assertEqual(_point_contents(0, [0.0, 0.0, 1.0], planes, clipnodes), -2)
+        self.assertEqual(_point_contents(0, [0.0, 0.0, -1.0], planes, clipnodes), -1)
+        self.assertEqual(_point_contents(-3, [0.0, 0.0, 0.0], planes, clipnodes), -3)
+
+    def test_reports_player_spawn_contents_for_collision_hulls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "spawn-contents.bsp"
+            entities = (
+                b'{\n"classname" "worldspawn"\n}\n'
+                b'{\n"classname" "info_player_start"\n"origin" "0 0 1"\n}\n'
+                b'{\n"classname" "info_player_deathmatch"\n"origin" "0 0 -1"\n}\0'
+            )
+            model = struct.pack(
+                "<9f7i",
+                -64,-64,-64, 64,64,64, 0,0,0,
+                0,0,0,0, 1,0,1,
+            )
+            make_bsp(path, entity_blob=entities, model_blob=model)
+            data = bytearray(path.read_bytes())
+            clipnode_offset = struct.unpack_from("<i", data, 4 + 9 * 8)[0]
+            struct.pack_into("<i2h", data, clipnode_offset, 0, -2, -1)
+            path.write_bytes(data)
+            result = inspect_bsp(path)
+            audit = result["entity_summary"]["spawn_collision_audit"]
+            self.assertEqual(audit["tested_spawn_count"], 2)
+            self.assertEqual(audit["solid_spawn_count_by_hull"]["1"], 1)
+            self.assertEqual(audit["spawns"][0]["hull_contents"]["1"], -2)
+            self.assertEqual(audit["spawns"][1]["hull_contents"]["1"], -1)
 
     def test_reports_collision_hull_structure(self):
         with tempfile.TemporaryDirectory() as temp:
