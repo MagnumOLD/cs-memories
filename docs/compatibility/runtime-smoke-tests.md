@@ -57,8 +57,27 @@ The earlier Run 48 count of 142 missing model/sprite paths was caused by incompl
 
 A dedicated Xash3D/ReGameDLL map load passed in [Run 83](https://github.com/MagnumOLD/cs-memories/actions/runs/50427320025): the engine opened `cs_amd64.so` and the approved Dust2 BSP, spawned the map, started the 4-player server and reported `level loaded`.
 
-For a renderer-only client test, CI builds a temporary 64-bit generic client module from pinned [FWGS/hlsdk-portable](https://github.com/FWGS/hlsdk-portable/tree/b562490665c48d273f352d62228577cd003c4d92). This module is never shipped and is not the Counter-Strike client. It has loaded Dust2, connected to the local server and exercised the renderer; its generic Half-Life HUD does not understand CS-specific messages such as Money, RoundTime and ScoreAttrib. The screenshot capture gate is being validated separately. No screenshot or proprietary game binary is uploaded as a workflow artifact.
+For a renderer-only client test, CI builds a temporary 64-bit generic client module from pinned [FWGS/hlsdk-portable](https://github.com/FWGS/hlsdk-portable/tree/b562490665c48d273f352d62228577cd003c4d92). This module is never shipped and is not the Counter-Strike client. It has loaded Dust2, connected to the local server and exercised the renderer; its generic Half-Life HUD does not understand CS-specific messages such as Money, RoundTime and ScoreAttrib. The screenshot capture gate passed in Run 86; see the renderer screenshot section below. No screenshot or proprietary game binary is uploaded as a workflow artifact.
 
 The original 32-bit CS client module was also tested with the pinned i386 Xash3D build. Its `libsteam_api.so` and SDL dependencies resolve, and the module is opened, but it crashes during `HUD_Init` in `BuyPresetManager::Reset / KeyValues::operator new`. This is a genuine client compatibility issue. The original x64 CS client module is not available in the staged content. Thus current evidence is engine/BSP scene initialization, not a fully functional original CS client or playable match.
 
 The old 142-path inventory should be read as a record of the incomplete Run 48 staging only. The new client-side inventory is generated from the actual client render log and is published separately from the dedicated-server log.
+
+
+## Renderer screenshot gate — passed 2026-12-19
+
+[Run 86](https://github.com/MagnumOLD/cs-memories/actions/runs/50427828127) passed the x64 Xash3D renderer smoke gate using a disposable generic client module built from pinned FWGS HLSDK commit `b562490665c48d273f352d62228577cd003c4d92`.
+
+Positive evidence:
+- OpenGL 4.6 Compatibility context and `libref_gl.so` initialized.
+- The temporary `client_amd64.so` was opened by Xash3D.
+- The approved `de_dust2.bsp` and `cs_amd64.so` were opened.
+- Dust2 reached `level loaded`; the client connected to the local server.
+- A 1280×720 screenshot was captured after map sign-on. Pixel checks rejected blank/low-variation frames. Screenshot SHA-256: `e32992f32210807ff01fa0b5fa731d6c8f3de5ff4eb98b63782197780990c7ed`.
+- Client-side missing model/sprite inventory: 0.
+
+The screenshot and temporary generic client binary were removed from the runner and were not uploaded. The HLSDK client is only a renderer test harness: it does not implement Counter-Strike-specific HUD messages (Money, RoundTime, ScoreAttrib, Crosshair, etc.) and is not shipped.
+
+The original 32-bit CS client diagnostic in the same run confirms a separate compatibility failure: the original `client.so` opens, OpenGL/VGUI and all dynamic dependencies initialize, but it crashes during `HUD_Init` at `BuyPresetManager::Reset / KeyValues::operator new`. The original x64 CS client module is absent. Thus renderer/BSP scene loading is now proven, but the original CS client, CS HUD, weapon behavior and a playable match are not.
+
+The client log also reports that `maps/de_dust2.nav` is absent. This does not block the GoldSrc BSP scene load; bot/navigation behavior remains unverified and must not be inferred from this renderer smoke test.
