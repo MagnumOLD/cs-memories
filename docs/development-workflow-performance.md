@@ -45,7 +45,7 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Calibrated the route from the live player origin: the previous run overshot horizontally and vertically; the revised movement counts target the measured billboard platform.
 - [x] ReGameDLL source confirms the VGUI toggle is `_vgui_menus`; the previous launch argument used the wrong key (`_vgui_old_menus`).
 - [x] The latest live frame confirmed the classic menu is active and starts at `Select a team`; the earlier script skipped the required CT selection step.
-- [x] Corrected the sequence to select CT with `menuselect 2`, wait for the appearance menu, then select SAS with `menuselect 3`. Restored the previously measured 59-frame horizontal route for the next verification.
+- [x] Confirmed the correct menu order is CT slot 2 followed by SAS slot 3; increased the server-state transition gap to one second to avoid sending the second slot before the appearance menu is active.
 - [ ] Verify SAS model selection and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
