@@ -164,14 +164,14 @@ jobs:
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           public static class GameKeyboardInput {
-            [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
             public static bool Hold(IntPtr hWnd, byte key, int scanCode, int milliseconds) {
-              IntPtr down = new IntPtr(1 | (scanCode << 16));
-              IntPtr up = new IntPtr(unchecked((int)0xC0000001) | (scanCode << 16));
-              bool sentDown = PostMessage(hWnd, 0x0100, new IntPtr(key), down);
+              const uint KEYEVENTF_SCANCODE = 0x0008;
+              const uint KEYEVENTF_KEYUP = 0x0002;
+              keybd_event(0, (byte)scanCode, KEYEVENTF_SCANCODE, UIntPtr.Zero);
               System.Threading.Thread.Sleep(milliseconds);
-              bool sentUp = PostMessage(hWnd, 0x0101, new IntPtr(key), up);
-              return sentDown && sentUp;
+              keybd_event(0, (byte)scanCode, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP, UIntPtr.Zero);
+              return true;
             }
           }
           '@
