@@ -173,4 +173,4 @@ python -m tools.art_pipeline.validate_bsp_collision_baseline \
   --json work/reviews/de_dust2-collision-baseline-validation.json
 ```
 
-The approved source contains 8,321 clipnodes, 2,149 referenced collision planes and 43 BSP models. The exact collision signature passed in Run 83. This is a static collision-graph regression gate; it does not prove player movement, crouch/standing hull behavior, navigation, line-of-sight or a playable match.
+The approved source contains 8,321 clipnodes, 2,149 referenced collision planes and 43 BSP models. The exact collision signature passed in Run 86. This is a static collision-graph regression gate; it does not prove player movement, crouch/standing hull behavior, navigation, line-of-sight or a playable match.
