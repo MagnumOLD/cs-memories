@@ -1,0 +1,115 @@
+name: Prepare persistent CS16 runtime base
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-base:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Download pinned upstream packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path artifacts, engine, client | Out-Null
+          Invoke-WebRequest 'https://github.com/FWGS/xash3d-fwgs/releases/download/continuous/xash3d-fwgs-win32-amd64.7z' -OutFile 'artifacts/xash3d.7z'
+          Invoke-WebRequest 'https://github.com/FWGS/cs16-client/releases/download/continuous/CS16Client-Windows-x64.zip' -OutFile 'artifacts/cs16client.zip'
+          $checks = @(
+            @{ Path = 'artifacts/xash3d.7z'; Expected = 'c11dc8c8d9f07c7d00ec222b642bc855775e20ee316f0bce1f18f44aaf46caf3' },
+            @{ Path = 'artifacts/cs16client.zip'; Expected = '05f2be6011dc9b817239dd04e1de68f33d5a7917217f0532635ac143186d81d0' }
+          )
+          foreach ($item in $checks) {
+            $actual = (Get-FileHash $item.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "$($item.Path) SHA256=$actual"
+            if ($actual -ne $item.Expected) { throw "SHA-256 mismatch: $($item.Path)" }
+          }
+
+      - name: Extract and validate Xash3D and CS16Client
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          if (-not $sevenZip) {
+            choco install 7zip --no-progress -y
+            $sevenZip = Get-Command 'C:\Program Files\7-Zip\7z.exe'
+          }
+          & $sevenZip.Source x artifacts/xash3d.7z "-o$PWD/engine" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Xash3D archive extraction failed' }
+          Expand-Archive -LiteralPath artifacts/cs16client.zip -DestinationPath client -Force
+          robocopy client engine /E /NFL /NDL /NJH /NJS /NP | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw 'Merging CS16Client package failed' }
+          $LASTEXITCODE = 0
+          $bins = Get-ChildItem engine -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll' }
+          if (-not $bins) { throw 'No executable or DLL files found' }
+          foreach ($file in $bins) {
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $($file.FullName)" }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length) { throw "Invalid PE header: $($file.FullName)" }
+            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
+            if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw "Non-AMD64 binary: $($file.FullName)" }
+          }
+          if (-not (Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' })) { throw 'xash3d.exe missing' }
+
+      - name: Add official CS 1.6 game data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile steamcmd.zip
+          Expand-Archive steamcmd.zip steamcmd -Force
+          New-Item -ItemType Directory -Force -Path hlds | Out-Null
+          & "$PWD/steamcmd/steamcmd.exe" +force_install_dir "$PWD/hlds" +login anonymous +app_update 90 validate +quit
+          $steamExitCode = $LASTEXITCODE
+          Write-Host "SteamCMD process exit code: $steamExitCode"
+          if (-not (Test-Path 'hlds/valve') -or -not (Test-Path 'hlds/cstrike')) { throw 'SteamCMD did not provide both valve and cstrike resources' }
+          $LASTEXITCODE = 0
+          foreach ($game in @('valve','cstrike')) {
+            $sourceRoot = (Resolve-Path "hlds/$game").Path
+            $targetRoot = Join-Path (Resolve-Path 'engine').Path $game
+            New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
+            $added = 0
+            $preserved = 0
+            foreach ($file in (Get-ChildItem -LiteralPath $sourceRoot -Recurse -File)) {
+              if ($file.Extension -match '^\.(dll|exe|so|dylib)$') { continue }
+              $relative = [IO.Path]::GetRelativePath($sourceRoot, $file.FullName)
+              $destination = Join-Path $targetRoot $relative
+              if (Test-Path -LiteralPath $destination) { $preserved++; continue }
+              $parent = Split-Path -Parent $destination
+              if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+              Copy-Item -LiteralPath $file.FullName -Destination $destination
+              $added++
+            }
+            Write-Host "$game original assets added=$added; CS16Client files preserved=$preserved"
+          }
+          if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'CS16Client liblist.gam missing' }
+          if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'Official Dust2 BSP missing' }
+
+      - name: Package immutable runtime base
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = 'cs-memories-runtime-base.zip'
+          Compress-Archive -Path engine -DestinationPath $archive -CompressionLevel Optimal
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $archive" | Set-Content "$archive.sha256" -Encoding ascii
+          Write-Host "Prepared base size: $((Get-Item $archive).Length) bytes"
+          Write-Host "Prepared base SHA256: $hash"
+
+      - name: Publish or update persistent GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'xash3d-runtime-base-v1'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag 'cs-memories-runtime-base.zip' 'cs-memories-runtime-base.zip.sha256' --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag 'cs-memories-runtime-base.zip' 'cs-memories-runtime-base.zip.sha256' --title 'Counter-Strike: Memories runtime base v1' --notes 'Pinned Xash3D + CS16Client binaries and official CS 1.6 game data. Runtime validation downloads this asset instead of reinstalling the game.' --target $env:GITHUB_SHA --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the persistent runtime base failed' }
