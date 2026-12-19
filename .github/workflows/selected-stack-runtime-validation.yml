@@ -1,0 +1,119 @@
+name: Selected stack Windows x64 runtime validation
+
+on:
+  push:
+    branches:
+      - validation/selected-stack-smoke
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Download pinned upstream packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path artifacts, engine, client | Out-Null
+          Invoke-WebRequest 'https://github.com/FWGS/xash3d-fwgs/releases/download/continuous/xash3d-fwgs-win32-amd64.7z' -OutFile 'artifacts/xash3d.7z'
+          Invoke-WebRequest 'https://github.com/FWGS/cs16-client/releases/download/continuous/CS16Client-Windows-x64.zip' -OutFile 'artifacts/cs16client.zip'
+          $checks = @(
+            @{ Path = 'artifacts/xash3d.7z'; Expected = 'c11dc8c8d9f07c7d00ec222b642bc855775e20ee316f0bce1f18f44aaf46caf3' },
+            @{ Path = 'artifacts/cs16client.zip'; Expected = '05f2be6011dc9b817239dd04e1de68f33d5a7917217f0532635ac143186d81d0' }
+          )
+          foreach ($item in $checks) {
+            $actual = (Get-FileHash $item.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "$($item.Path) SHA256=$actual"
+            if ($actual -ne $item.Expected) { throw "SHA-256 mismatch: $($item.Path)" }
+          }
+
+      - name: Extract and inspect package contents
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          if (-not $sevenZip) {
+            choco install 7zip --no-progress -y
+            $sevenZip = Get-Command 'C:\Program Files\7-Zip\7z.exe'
+          }
+          & $sevenZip.Source x artifacts/xash3d.7z "-o$PWD/engine" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Xash3D archive extraction failed' }
+          Expand-Archive -LiteralPath artifacts/cs16client.zip -DestinationPath client -Force
+          robocopy client engine /E /NFL /NDL /NJH /NJS /NP | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw 'Merging CS16Client package failed' }
+          $LASTEXITCODE = 0
+          Get-ChildItem engine -Recurse -File | Select-Object FullName,Length | Format-Table -AutoSize
+          $bins = Get-ChildItem engine -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll' }
+          if (-not $bins) { throw 'No executable or DLL files found in merged package' }
+          foreach ($file in $bins) {
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $($file.FullName)" }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length) { throw "Invalid PE header: $($file.FullName)" }
+            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature: $($file.FullName)" }
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) { throw "Non-AMD64 binary ($('{0:X4}' -f $machine)): $($file.FullName)" }
+            Write-Host ("AMD64 OK: {0}" -f $file.FullName)
+          }
+          $engines = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -in 'xash3d.exe','xashds.exe' }
+          if (-not $engines) { throw 'No Xash3D Windows executable found in the pinned archive' }
+          $engines | Select-Object FullName | Format-Table -AutoSize
+
+      - name: Obtain official game data for isolated runtime test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile steamcmd.zip
+          Expand-Archive steamcmd.zip steamcmd -Force
+          New-Item -ItemType Directory -Force -Path hlds | Out-Null
+          & "$PWD/steamcmd/steamcmd.exe" +force_install_dir "$PWD/hlds" +login anonymous +app_update 90 validate +quit
+          if ($LASTEXITCODE -ne 0) { throw 'SteamCMD app 90 installation failed' }
+          if (-not (Test-Path 'hlds/valve') -or -not (Test-Path 'hlds/cstrike')) {
+            Get-ChildItem hlds -Directory | Select-Object Name | Format-Table
+            throw 'SteamCMD app 90 did not provide both valve and cstrike resource directories'
+          }
+          robocopy hlds/valve engine/valve /E /XF *.dll /NFL /NDL /NJH /NJS /NP | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw 'Copying valve resources failed' }
+          $LASTEXITCODE = 0
+          robocopy hlds/cstrike engine/cstrike /E /XF *.dll /NFL /NDL /NJH /NJS /NP | Out-Host
+          if ($LASTEXITCODE -ge 8) { throw 'Copying cstrike resources failed' }
+          $LASTEXITCODE = 0
+          if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
+
+      - name: Launch selected Xash3D and CS16Client server stack on Dust2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xashds.exe' } | Select-Object -First 1
+          if (-not $engineExe) {
+            $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
+          }
+          if (-not $engineExe) { throw 'No Xash3D executable available for runtime test' }
+          $log = Join-Path $PWD 'xash-runtime.log'
+          $err = Join-Path $PWD 'xash-runtime.err'
+          $args = '-dedicated -game cstrike -console -dev 3 +map de_dust2 +maxplayers 4 +quit'
+          $p = Start-Process -FilePath $engineExe.FullName -ArgumentList $args -WorkingDirectory (Split-Path $engineExe.FullName) -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+          if (-not $p.WaitForExit(60000)) {
+            Stop-Process -Id $p.Id -Force
+            throw 'Xash3D runtime did not exit within 60 seconds'
+          }
+          Get-Content $log -ErrorAction SilentlyContinue | Write-Host
+          Get-Content $err -ErrorAction SilentlyContinue | Write-Host
+          $combined = ((Get-Content $log -Raw -ErrorAction SilentlyContinue) + (Get-Content $err -Raw -ErrorAction SilentlyContinue))
+          if ($combined -notmatch 'Spawn Server: de_dust2') { throw 'Xash3D did not report spawning de_dust2' }
+          if ($combined -notmatch 'level loaded') { throw 'Xash3D did not report successful level load' }
+          Write-Host 'PASS: selected Windows x64 engine + CS16Client package + official game data loaded de_dust2.'
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selected-stack-windows-x64-evidence
+          path: |
+            xash-runtime.log
+            xash-runtime.err
+          if-no-files-found: warn
+          retention-days: 14
