@@ -788,6 +788,7 @@ jobs:
             echo "i386 harness build did not stage a temporary client module; see build log." | tee "$reports/de_dust2-client-i386-harness-render-status.txt"
             exit 0
           fi
+          cd "$root"
           set -- -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +fps_max 30 +map de_dust2
           for _ in {1..2}; do set -- "$@" +wait; done
           set -- "$@" +screenshot +r_info
