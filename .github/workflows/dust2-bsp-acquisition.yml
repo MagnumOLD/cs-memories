@@ -11,6 +11,9 @@ on:
       - "tools/art_pipeline/texture_catalog.py"
       - "tools/art_pipeline/match_uv_landmarks.py"
       - "tests/test_match_uv_landmarks.py"
+      - "tools/art_pipeline/generate_material_maps.py"
+      - "tests/test_generate_material_maps.py"
+      - "docs/art-pipeline/material-sidecar.schema.json"
       - "docs/art-pipeline/de_dust2-baseline-invariants.json"
       - "docs/art-pipeline/landmarks/de_dust2/**"
 
@@ -118,6 +121,18 @@ jobs:
             --manifest docs/art-pipeline/landmarks/de_dust2/csSandWall2.json \
             --out "$reports/de_dust2-landmark-surface-matches.json"
           landmark_status=$?
+
+          python -m tools.art_pipeline.generate_material_maps \
+            work/dust2-wads/extracted/cs_dust/0000_-0csSandWall.png \
+            --wad-name cs_dust.wad \
+            --wad-sha256 f6f5b83318d5445a0c44b1c783dfcb04dba568e5670c9271cf1f93071787fa19 \
+            --texture-name=-0csSandWall \
+            --material-id de_dust2/cs_dust/sand-wall-primary \
+            --schema docs/art-pipeline/material-sidecar.schema.json \
+            --out work/dust2-bsp/material-prototypes/sand-wall \
+            --scale 4 --normal-strength 0.7 --normal-y-axis OpenGL \
+            --roughness 0.90 --roughness-variation 0.03 --height-contrast 1.05
+          material_status=$?
           set -e
 
           {
@@ -125,9 +140,10 @@ jobs:
             echo "baseline_gameplay_self_audit_exit=$gameplay_status"
             echo "texture_catalog_exit=$catalog_status"
             echo "landmark_surface_match_exit=$landmark_status"
+            echo "material_prototype_exit=$material_status"
           } | tee "$reports/audit-exit-status.txt"
 
-          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 ]]; then
+          if [[ "$wad_status" -ne 0 || "$gameplay_status" -ne 0 || "$catalog_status" -ne 0 || "$landmark_status" -ne 0 || "$material_status" -ne 0 ]]; then
             echo "One or more Dust2 source audits reported an issue. Evidence will still be uploaded." >&2
             exit 1
           fi
@@ -138,5 +154,14 @@ jobs:
         with:
           name: dust2-approved-bsp-source-audit
           path: work/dust2-bsp/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload heuristic material prototype (derived maps and sidecar only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dust2-material-prototype-sand-wall
+          path: work/dust2-bsp/material-prototypes/sand-wall/
           if-no-files-found: warn
           retention-days: 14
