@@ -184,10 +184,11 @@ jobs:
           type "multiplayer_only"
           gamedll_linux "dlls/cs_amd64.so"
           EOF
-          if [[ ! -x "$root/xash3d" ]]; then
-            echo "Xash3D executable missing or not executable: $root/xash3d" | tee -a "$log"
+          if [[ ! -f "$root/xash3d" ]]; then
+            echo "Xash3D executable file missing: $root/xash3d" | tee -a "$log"
             exit 1
           fi
+          chmod +x "$root/xash3d"
           if [[ ! -f "$root/cstrike/dlls/cs_amd64.so" ]]; then
             echo "ReGameDLL Linux x64 missing: $root/cstrike/dlls/cs_amd64.so" | tee -a "$log"
             exit 1
