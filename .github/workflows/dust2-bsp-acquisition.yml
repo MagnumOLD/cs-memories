@@ -657,13 +657,9 @@ jobs:
                     -ex "set pagination off" \
                     -ex "set print thread-events off" \
                     -ex run \
-                    -ex "printf \\\\n===== BACKTRACE FULL =====\\\\n" \
                     -ex "bt full" \
-                    -ex "printf \\\\n===== REGISTERS =====\\\\n" \
                     -ex "info registers" \
-                    -ex "printf \\\\n===== FAULT INSTRUCTION =====\\\\n" \
-                    -ex "x/24i \\$eip" \
-                    -ex "printf \\\\n===== PROCESS MAPPINGS =====\\\\n" \
+                    -ex 'x/24i $eip' \
                     -ex "info proc mappings" \
                     --args ./xash3d -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +map de_dust2 +wait +wait +screenshot +r_info
               ) > "$gdb_report" 2>&1
