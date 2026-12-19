@@ -3,8 +3,8 @@
 - **Статус:** принято как базовая upstream-связка для интеграции и runtime-приёмки; полная игровая приёмка ещё не пройдена
 - **Дата:** 2026-12-19
 - **Заменяет:** открытый вопрос о конкретных версиях в ADR-0001
-- **Целевая платформа первого интеграционного пакета:** Windows x64
-- **Дополнительная проверочная платформа:** Linux x86_64
+- **Целевая платформа первого релиза и интеграции:** только Windows 10/11 x64 (AMD64)
+- **Дополнительные платформы:** отсутствуют; Linux, Win32/x86 и ARM64 не входят в первый релиз
 
 ## Решение
 
@@ -23,8 +23,6 @@
 - Release: https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous
 - Windows x64 asset: `xash3d-fwgs-win32-amd64.7z`
 - Windows x64 SHA-256: `c11dc8c8d9f07c7d00ec222b642bc855775e20ee316f0bce1f18f44aaf46caf3`
-- Linux x86_64 asset: `xash3d-fwgs-linux-amd64.tar.gz`
-- Linux x86_64 SHA-256: `743da7b713038d0371a92a1cd10b2be7cdc0c79414f7c4cc2231cf4a100a7929`
 - Successful upstream CI: https://github.com/FWGS/xash3d-fwgs/actions/runs/50185960003
   - Windows amd64 job: success.
   - Linux amd64 job: success.
@@ -41,8 +39,6 @@ The upstream branch subsequently moved to `8bf7e770d8ca5d78392c5f7543dfbbd4a390a
 - Release: https://github.com/FWGS/cs16-client/releases/tag/continuous
 - Windows x64 asset: `CS16Client-Windows-x64.zip`
 - Windows x64 SHA-256: `05f2be6011dc9b817239dd04e1de68f33d5a7917217f0532635ac143186d81d0`
-- Linux x86_64 asset: `CS16Client-Linux-x86_64.tar.gz`
-- Linux x86_64 SHA-256: `a8cb43ef5e45e7676c2a1f11fc9a56bbb6c47f5b5dbc9a470d9fbe626acb98da`
 - Upstream CI: https://github.com/FWGS/cs16-client/actions/runs/49841363922
   - Windows amd64 job: success.
   - Linux amd64 job: success.
@@ -67,7 +63,7 @@ CS16Client's CMake configuration enables `BUILD_CLIENT`, `BUILD_MAINUI` and `BUI
 
 ## Почему выбран этот вариант
 
-1. Это официальный upstream CS16Client, а не случайная сторонняя перепаковка. У него есть готовые desktop artifacts for Windows x64 and Linux x86_64.
+1. Это официальный upstream CS16Client, а не случайная сторонняя перепаковка. У него есть готовые desktop artifacts for Windows x64.
 2. У Xash3D FWGS есть готовые engine artifacts тех же архитектур, а соответствующие upstream CI jobs завершились успешно.
 3. CS16Client реализует именно клиент Counter-Strike 1.6, а не временный HLSDK renderer harness и не Half-Life client.
 4. Клиентский репозиторий уже фиксирует ReGameDLL_CS, YaPB, главное меню и дополнительные игровые ресурсы как submodules/части сборки. Это снижает риск собрать несовместимые компоненты вручную.
@@ -92,8 +88,8 @@ ReGameDLL_CS — серверная GameDLL, а ReHLDS — dedicated-server engi
 ## Архитектура и ограничения
 
 - Первый целевой комплект — **Windows x64**: использовать только x64 engine и x64 client/GameDLL; не смешивать Win32 и x64 DLL.
-- Вторичная платформа — Linux x86_64 с соответствующими Linux x86_64 artifacts.
-- Не считать Windows x86 поддержанной выбранным baseline: в последнем рассмотренном CS16Client CI Windows x86 job завершился ошибкой, а выбранный release asset — x64.
+- Другие платформы не входят в первый релиз: Linux, Windows x86/Win32 и ARM64 не поддерживаются.
+- Не загружать и не использовать Linux или Windows x86 artifacts в составе целевого пакета.
 - CS16Client — reverse-engineered client implementation, а не оригинальный Valve `client.dll`. Его совместимость не означает бинарную идентичность или доказанное совпадение каждого кадра/события с оригиналом.
 - Оригинальные `valve/` и `cstrike/` должны поступать из легальной установки CS 1.6. Не коммитить их и не включать в публичные релизы без отдельного правового основания.
 - Xash3D FWGS распространяется под GPLv3-or-later; CS16Client — GPLv2-or-later с указанным в его LICENSE linking exception; закреплённый ReGameDLL_CS fork — MIT. Перед распространением итогового бинарного пакета требуется полный аудит лицензий всех транзитивных зависимостей и сохранение обязательных notices/source offers.
@@ -102,7 +98,7 @@ ReGameDLL_CS — серверная GameDLL, а ReHLDS — dedicated-server engi
 ## Что подтверждено и что ещё не подтверждено
 
 **Подтверждено документами, исходниками, release metadata и CI:**
-- существуют опубликованные Windows x64 и Linux x86_64 artifacts обоих основных компонентов;
+- существуют опубликованные Windows x64 artifacts обоих основных компонентов;
 - выбранные x64 jobs Xash3D и CS16Client завершились успешно на указанных CI runs;
 - точные commits и client submodule SHAs закреплены;
 - CS16Client build config включает client, main UI, server/GameDLL и YaPB build targets;
@@ -113,7 +109,7 @@ ReGameDLL_CS — серверная GameDLL, а ReHLDS — dedicated-server engi
 - что клиент загрузил утверждённый Dust2 и отобразил все оригинальные модели, текстуры, звуки и анимации;
 - что HUD/VGUI, меню, покупка, экономика, раунды и scoreboard полностью соответствуют оригиналу;
 - что локальный матч с ботами и сетевой матч прошли runtime-тест;
-- что Windows x64 и Linux x86_64 package contents проверены на отсутствие несовпадающих ABI/dependencies.
+- что Windows x64 package contents проверены на отсутствие несовпадающих ABI/dependencies.
 
 Следовательно, **Stage A (поиск, сравнение и выбор базовой связки) закрыт**. **Stage B (интеграция и runtime-приёмка) ещё не закрыт.**
 
@@ -128,3 +124,12 @@ ReGameDLL_CS — серверная GameDLL, а ReHLDS — dedicated-server engi
 7. Зафиксировать логи, скриншоты, результаты и все отклонения от оригинальной CS 1.6. Только после этого принимать решение о точечных изменениях upstream или собственных дополнениях.
 
 Stage B не должен начинаться с переписывания клиента или GameDLL. Сначала собрать и проверить выбранную готовую связку.
+
+
+## Обязательное платформенное ограничение (решение от 2026-12-19)
+
+Первый релиз Counter-Strike: Memories и этап интеграции нацелены **исключительно на Windows 10/11 x64 (AMD64)**. Использовать только Windows x64 EXE/DLL и 64-битные runtime-зависимости. Win32/x86 и 32-битные зависимости запрещены; 32-битные Windows/процессоры не поддерживаются. ARM64 и Linux не входят в первый релиз.
+
+Упоминания Linux artifacts выше относятся к результатам исторического upstream-исследования и не означают поддержку Linux проектом. Эти файлы не входят в целевой пакет. Аналогично, успешный или неуспешный CI для Windows x86 не влияет на решение: Win32 исключён из проекта. CI Counter-Strike: Memories должен собирать и проверять только Windows x64 для игрового пакета.
+
+32-битное происхождение оригинальных игровых ресурсов (BSP, WAD, MDL, WAV и других данных) не является причиной отказываться от них или запускать 32-битный процесс: эти ресурсы остаются допустимыми в 64-битной игре при совместимости форматов.
