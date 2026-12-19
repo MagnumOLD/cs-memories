@@ -111,9 +111,8 @@ jobs:
           if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
           $engineDir = Split-Path $engineExe.FullName
           $runtimeLog = Join-Path $engineDir 'engine.log'
-          # GoldSrc command buffer needs frame waits: +map returns before the local player spawns.
-          $spawnWait = 1..120 | ForEach-Object { '+wait' }
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+cl_showpos','1') + $spawnWait + @('+sv_cheats','1','+noclip')
+          # Start only the map. Server cheats are enabled later, after the local player has spawned.
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+cl_showpos','1')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -167,7 +166,29 @@ jobs:
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
-              # noclip is now confirmed active after map/player spawn; inject movement into the focused game.
+              # Enable cheats in the live listen server only after the map and player are ready.
+              # Press/release the console key, then verify the server accepted the cvar before noclip.
+              [GameWindowCapture]::keybd_event(0xC0, 0, 0, [UIntPtr]::Zero)
+              [GameWindowCapture]::keybd_event(0xC0, 0, 2, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 700
+              [System.Windows.Forms.SendKeys]::SendWait('sv_cheats 1{ENTER}')
+              $cheatDeadline = [DateTime]::UtcNow.AddSeconds(5)
+              $cheatsEnabled = $false
+              while ([DateTime]::UtcNow -lt $cheatDeadline) {
+                Start-Sleep -Milliseconds 250
+                $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+                if ($currentLog -match '"sv_cheats" changed to "1"') { $cheatsEnabled = $true; break }
+              }
+              if (-not $cheatsEnabled) { throw 'The live console did not confirm sv_cheats 1; refusing to attempt noclip.' }
+              [System.Windows.Forms.SendKeys]::SendWait('noclip{ENTER}')
+              Start-Sleep -Milliseconds 700
+              $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+              if ($currentLog -notmatch 'ucmd->noclip\(\)') { throw 'The engine log did not confirm noclip activation.' }
+              [GameWindowCapture]::keybd_event(0xC0, 0, 0, [UIntPtr]::Zero)
+              [GameWindowCapture]::keybd_event(0xC0, 0, 2, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              # noclip is now confirmed active; inject movement into the focused game.
               Add-Type @'
           using System;
           using System.Runtime.InteropServices;
