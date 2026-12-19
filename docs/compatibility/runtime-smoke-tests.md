@@ -80,6 +80,9 @@ The screenshot and temporary generic client binary were removed from the runner 
 
 The original 32-bit CS client diagnostic in the same run confirms a separate compatibility failure: the original `client.so` opens, OpenGL/VGUI and all dynamic dependencies initialize, but it crashes during `HUD_Init` at `BuyPresetManager::Reset / KeyValues::operator new`. GDB shows the `keyvalues()` result is null (`EAX=0` at dereference). The original x64 CS client module is absent. Thus renderer/BSP scene loading is now proven, but the original CS client, CS HUD, weapon behavior and a playable match are not.
 
+Source inspection of the pinned Xash3D FWGS VGUI path narrows this further: `engine/client/vgui/vgui_draw.c` exposes the VGUI drawing/input callbacks and `VGUI_EngineMalloc`, while `VGui_Startup` only invokes the optional client startup callback when the support module provides one. The support API path inspected here does not expose a Valve `KeyValuesSystem` initialization handoff. This is consistent with the null `keyvalues()` result observed in GDB. The likely compatibility gap is the missing KeyValues system bridge expected by the protected Steam CS client; no unverified patch has been applied.
+
+
 The client log also reports that `maps/de_dust2.nav` is absent. This does not block the GoldSrc BSP scene load; bot/navigation behavior remains unverified and must not be inferred from this renderer smoke test.
 
 
