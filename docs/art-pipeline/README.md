@@ -109,6 +109,25 @@ python -m tools.art_pipeline.match_uv_landmarks work/reports/de_dust2-bsp.json \
 
 The matcher reports BSP face indices, repeat-tile offsets, UV overlap/landmark coverage, face vertex averages and world bounds. It distinguishes a texture absent from the BSP from a texture whose referenced faces do not sample the marked UV region. This is a geometric UV mapping check, not a rendered visibility test.
 
+Validate the observed UV-to-BSP mapping against the approved Dust2 source hash, expected texture status, and exact face indices:
+```sh
+python -m tools.art_pipeline.validate_landmark_surface_baseline \
+  work/reports/de_dust2-landmark-surface-matches.json \
+  --baseline docs/art-pipeline/landmarks/de_dust2/expected-bsp-surface-status.json \
+  --json work/reviews/de_dust2-landmark-surface-baseline-validation.json
+```
+
+The expected status baseline deliberately distinguishes matched surfaces, WAD-only texture names, and declared-but-unused BSP texture slots. It prevents silent mapping drift; it does not claim that a face is visible in a rendered scene.
+
+Inventory unique missing model/sprite paths from a runtime log:
+```sh
+python -m tools.art_pipeline.audit_runtime_missing_assets \
+  work/reports/de_dust2-runtime-engine-output.log \
+  --json work/reports/de_dust2-missing-client-assets.json
+```
+
+The inventory is scoped to the staged runtime log and is not a manifest of a user's complete licensed installation.
+
 Validate a manifest and, when local_file values are supplied, verify local SHA-256 hashes:
 ```sh
 python -m tools.art_pipeline.validate_manifest work/manifests/TEXTURE.json
