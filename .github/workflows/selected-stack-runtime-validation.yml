@@ -165,12 +165,22 @@ jobs:
           }
           public static class GameKeyboardInput {
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+            public static bool Click(int x, int y) {
+              const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
+              SetCursorPos(x, y);
+              System.Threading.Thread.Sleep(150);
+              mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+              System.Threading.Thread.Sleep(80);
+              mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero);
+              return true;
+            }
             public static bool Hold(IntPtr hWnd, byte key, int scanCode, int milliseconds) {
-              const uint KEYEVENTF_SCANCODE = 0x0008;
               const uint KEYEVENTF_KEYUP = 0x0002;
-              keybd_event(0, (byte)scanCode, KEYEVENTF_SCANCODE, UIntPtr.Zero);
+              keybd_event(key, 0, 0, UIntPtr.Zero);
               System.Threading.Thread.Sleep(milliseconds);
-              keybd_event(0, (byte)scanCode, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP, UIntPtr.Zero);
+              keybd_event(key, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
               return true;
             }
           }
@@ -197,18 +207,28 @@ jobs:
               if (-not $commandsConfirmed) {
                 throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
               }
-              # Select Counter-Terrorists through the actual in-game team menu.
+              # Select Counter-Terrorists by clicking the visible menu item (1024x768 game view).
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               Start-Sleep -Seconds 2
-              [GameKeyboardInput]::Hold($hwnd, 0x4D, 0x32, 250) | Out-Null # M: team menu
-              Start-Sleep -Milliseconds 700
-              [GameKeyboardInput]::Hold($hwnd, 0x32, 0x03, 250) | Out-Null # 2: Counter-Terrorists
-              Start-Sleep -Milliseconds 700
-              [GameKeyboardInput]::Hold($hwnd, 0x31, 0x02, 250) | Out-Null # 1: first CT model
-              Start-Sleep -Seconds 6
-              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+              [GameKeyboardInput]::Click(275, 295) | Out-Null # center of "2 CT FORCES"
+              Start-Sleep -Seconds 2
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+              $teamShot = Join-Path $PWD 'screenshots/ct-team-selection-result.png'
+              $teamBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+              $teamGraphics = [System.Drawing.Graphics]::FromImage($teamBitmap)
+              try {
+                $teamGraphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                $teamBitmap.Save($teamShot, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Captured CT team selection result: $teamShot"
+              } finally {
+                $teamGraphics.Dispose()
+                $teamBitmap.Dispose()
+              }
+              # If the CT model menu is open, select its first model with a virtual-key event.
+              [GameKeyboardInput]::Hold($hwnd, 0x31, 0x02, 250) | Out-Null
+              Start-Sleep -Seconds 6
+              [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
 
               $baselineShot = Join-Path $PWD 'screenshots/dust2-desktop.png'
               $baseBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
