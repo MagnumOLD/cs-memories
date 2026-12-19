@@ -68,37 +68,39 @@ jobs:
           $clientCommands.Add('sv_enttools_enable 1')
           $clientCommands.Add('cmd_scripting 1')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('fps_max 60')
           $clientCommands.Add('jointeam 2')
-          # jointeam 2 directly moves ReGameDLL into Menu_ChooseAppearance; do not send menuselect here.
-          for ($i = 0; $i -lt 180; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('echo CS_MEMORIES_CLASS_MENU_SETTLE')
+          # jointeam 2 synchronously enters Menu_ChooseAppearance; allow one frame for the server to process it.
+          $clientCommands.Add('wait')
           $clientCommands.Add('joinclass 3')
           for ($i = 0; $i -lt 120; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
+          $clientCommands.Add('cl_forwardspeed 250')
+          $clientCommands.Add('cl_backspeed 250')
+          $clientCommands.Add('cl_sidespeed 250')
+          $clientCommands.Add('cl_upspeed 250')
           $clientCommands.Add('cl_yawspeed 210')
           $clientCommands.Add('cl_pitchspeed 150')
-          $clientCommands.Add('cl_forwardspeed 250')
-          $clientCommands.Add('cl_upspeed 250')
           $clientCommands.Add('echo CS_MEMORIES_ROUTE_START')
-          # Spawn origin observed in the last run: (448, 2368, -92), yaw -105.
-          # Turn right 126 degrees, fly 1409 units toward the A-Long ad block, then rise 224 units.
-          $clientCommands.Add('+right')
-          for ($i = 0; $i -lt 36; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-right')
-          $clientCommands.Add('+forward')
+          # From the observed CT spawn (448,2368,-92), yaw -105:
+          # +back and +moveleft together point directly toward (-448,3456).
+          $clientCommands.Add('+back')
+          $clientCommands.Add('+moveleft')
           for ($i = 0; $i -lt 340; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-forward')
-          $clientCommands.Add('+jump')
+          $clientCommands.Add('-back')
+          $clientCommands.Add('-moveleft')
+          # Noclip vertical movement uses +moveup, not +jump.
+          $clientCommands.Add('+moveup')
           for ($i = 0; $i -lt 54; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-jump')
-          # Face the billboard's front (+X-facing surface at x=-512) and look down onto it.
-          $clientCommands.Add('+left')
-          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-left')
-          $clientCommands.Add('+lookdown')
-          for ($i = 0; $i -lt 26; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('-lookdown')
+          $clientCommands.Add('-moveup')
+          # Face the billboard surface at x=-512, then tilt down toward its face.
+          $clientCommands.Add('+right')
+          for ($i = 0; $i -lt 22; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-right')
+          $clientCommands.Add('+lookup')
+          for ($i = 0; $i -lt 24; $i++) { $clientCommands.Add('wait') }
+          $clientCommands.Add('-lookup')
           $clientCommands.Add('viewpos')
           $clientCommands.Add('ent_list player')
           $clientCommands.Add('ent_info 1')
@@ -212,18 +214,12 @@ jobs:
                 Write-Host "Captured live game frame: $path"
               }
               Start-Sleep -Seconds 15
-              # Capture the actual class menu before input, then send a Win32 keyboard event.
-              Save-GameFrame '00-after-game-start'
-              # The client cfg now performs explicit frame waits, class selection and the map-position probe.
+              Save-GameFrame '00-after-route-start'
               Start-Sleep -Seconds 5
-              Save-GameFrame '01-after-class-and-position-commands'
+              Save-GameFrame '01-at-a-long-advertisement'
               Start-Sleep -Seconds 5
               Save-GameFrame '02-position-stability-check'
-              Start-Sleep -Seconds 15
-              Save-GameFrame '02-after-sas-spawn-check'
-              Start-Sleep -Seconds 15
-              Save-GameFrame '03-position-stability-check'
-              Write-Host 'Captured live frames after the VGUI SAS selection attempt.'
+              Write-Host 'Captured live frames after the A-Long route.'
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
               Add-Type -AssemblyName System.Drawing
@@ -264,12 +260,21 @@ jobs:
           $frames = @(Get-ChildItem screenshots -Filter '*.png' -File -ErrorAction SilentlyContinue)
           if ($frames.Count -lt 3) { throw "Interactive evidence incomplete: expected 3 live screenshots, found $($frames.Count)." }
           $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
+          $playerOrigin = [regex]::Match($finalLog, 'enttools->ent_info\(\): ent_info 1[\s\S]{0,1000}?origin: (-?\d+) (-?\d+) (-?\d+)')
+          $positionVerified = $false
+          if ($playerOrigin.Success) {
+            $px = [int]$playerOrigin.Groups[1].Value
+            $py = [int]$playerOrigin.Groups[2].Value
+            $pz = [int]$playerOrigin.Groups[3].Value
+            $positionVerified = ([Math]::Abs($px + 448) -le 60 -and [Math]::Abs($py - 3456) -le 60 -and [Math]::Abs($pz - 132) -le 40)
+            Write-Host "Verified player origin: $px $py $pz"
+          }
           if ($finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_BEGIN' -or
               $finalLog -notmatch 'CS_MEMORIES_CLASS_SELECTED_SAS' -or
-              $finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_END' -or
+              $finalLog -notmatch 'CS_MEMORIES_ROUTE_END' -or
               $finalLog -notmatch 'model: models/player/sas/sas.mdl' -or
-              $finalLog -notmatch 'ucmd->noclip\(\)' -or $finalLog -notmatch 'noclip ON') {
-            throw 'CT model selection or normal player initialization was not confirmed; inspect engine.log and live screenshots.'
+              $finalLog -notmatch 'noclip ON' -or -not $positionVerified) {
+            throw 'SAS model or A-Long advertisement position was not confirmed; inspect engine.log and live screenshots.'
           }
           Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; SAS class selection and noclip recorded."
           Write-Host 'Route movement is intentionally held until the selected CT model is confirmed.'
