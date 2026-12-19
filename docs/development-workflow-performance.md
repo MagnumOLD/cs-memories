@@ -20,7 +20,7 @@ This document records the approved development workflow strategy. The immutable 
 
 ## Safety and change control
 
-- Work on a dedicated branch and inspect diffs before merging.
+- Make all project changes directly on `main`; do not create feature branches or pull requests.
 - Do not modify the immutable runtime release as part of routine workflow optimization.
 - Preserve the existing full validation path until the fast path has passed repeated real runs.
 - Do not remove diagnostics needed to troubleshoot failed stages.
@@ -31,7 +31,8 @@ This document records the approved development workflow strategy. The immutable 
 
 - [x] Approved plan recorded.
 - [x] Expanded runtime cache added to the selected-stack validation workflow, keyed to the pinned runtime SHA-256.
-- [ ] Validate YAML/workflow behavior and run cold-cache/warm-cache tests.
+- [x] Run a cold-cache baseline: cache miss; download, checksum verification and extraction completed in about 16 seconds. The overall job later failed in the unrelated `SendInput` game-control step.
+- [ ] Verify that the validated runtime cache is saved despite later game-test failures, then measure a warm-cache run.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
 - [ ] Add reusable checkpoints.
