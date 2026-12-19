@@ -621,6 +621,14 @@ jobs:
             echo "Original game module dependencies for $binary:" | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-game-module-dependencies.txt"
             LD_LIBRARY_PATH="$root_i386" ldd "$binary" 2>&1 | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-game-module-dependencies.txt" || true
           done
+          {
+            echo "===== i386 KeyValues and interface symbol audit ====="
+            for binary in "$root_i386/cstrike/cl_dlls/client.so" "$root_i386/libxash.so" "$root_i386/vgui.so"; do
+              echo "--- $binary ---"
+              readelf -Ws "$binary" 2>&1 | grep -Ei 'KeyValuesSystem|KeyValues|CreateInterface|VGui_Probe' || true
+              nm -D "$binary" 2>&1 | grep -Ei 'KeyValuesSystem|KeyValues|CreateInterface|VGui_Probe' || true
+            done
+          } | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-keyvalues-symbol-audit.txt"
           client_log="$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-client-i386-render.log"
           screenshot="$root_i386/cstrike/scrshots/de_dust2_shot0000.png"
           rm -f "$screenshot"
@@ -659,6 +667,9 @@ jobs:
                     -ex run \
                     -ex "bt full" \
                     -ex "info registers" \
+                    -ex "disassemble /r _ZN9KeyValuesnwEj" \
+                    -ex "info functions KeyValuesSystem" \
+                    -ex "info sharedlibrary" \
                     -ex 'x/24i $eip' \
                     -ex "info proc mappings" \
                     --args ./xash3d -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +map de_dust2 +wait +wait +screenshot +r_info
