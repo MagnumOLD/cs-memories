@@ -24,6 +24,9 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
         raise SpawnClearanceError("spawn collision audit is missing spawn records")
     if audit.get("tested_spawn_count") != len(spawns):
         raise SpawnClearanceError("spawn collision audit count does not match its spawn records")
+    hulls_tested = audit.get("hulls_tested")
+    if not isinstance(hulls_tested, list) or not {1, 2}.issubset(set(hulls_tested)):
+        raise SpawnClearanceError("spawn collision audit does not declare both standing and crouched hulls")
     if expected_spawns is not None and len(spawns) != expected_spawns:
         raise SpawnClearanceError(
             f"expected {expected_spawns} tested spawns, got {len(spawns)}"
@@ -33,6 +36,8 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
     solid_counts = {"1": 0, "2": 0}
     solid_spawns = []
     for index, spawn in enumerate(spawns):
+        if not isinstance(spawn, dict):
+            raise SpawnClearanceError(f"spawn {index} record is not an object")
         contents = spawn.get("hull_contents")
         if not isinstance(contents, dict):
             raise SpawnClearanceError(f"spawn {index} is missing hull_contents")
@@ -49,6 +54,18 @@ def validate_spawn_clearance(report: dict[str, Any], expected_spawns: int | None
                     "origin": spawn.get("origin"),
                     "hull": int(hull),
                 })
+
+    reported_contents = audit.get("contents_counts_by_hull")
+    if not isinstance(reported_contents, dict):
+        raise SpawnClearanceError("spawn collision audit is missing contents_counts_by_hull")
+    for hull in ("1", "2"):
+        expected_contents = {str(value): count for value, count in sorted(hull_counts[hull].items())}
+        observed_contents = reported_contents.get(hull)
+        if observed_contents != expected_contents:
+            raise SpawnClearanceError(
+                f"hull {hull} contents count mismatch: report={observed_contents}, "
+                f"recomputed={expected_contents}"
+            )
 
     reported_solid_counts = audit.get("solid_spawn_count_by_hull", {})
     for hull in ("1", "2"):
