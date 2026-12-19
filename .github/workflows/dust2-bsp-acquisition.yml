@@ -162,7 +162,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb strace zenity libgl1-mesa-dri libglx-mesa0 libsdl2-2.0-0 libfreetype6 libopus0 libopusfile0 libvorbis0a libvorbisfile3 libogg0 libbz2-1.0
+          sudo apt-get install -y xvfb strace libgl1-mesa-dri libglx-mesa0 libsdl2-2.0-0 libfreetype6 libopus0 libopusfile0 libvorbis0a libvorbisfile3 libogg0 libbz2-1.0
           root="$GITHUB_WORKSPACE/work/runtime"
           log="$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
           touch "$log"
@@ -192,6 +192,19 @@ jobs:
             exit 1
           fi
           chmod +x "$root/xash3d"
+          mkdir -p "$root/ci-bin"
+          cat > "$root/ci-bin/zenity" <<'EOF'
+          #!/usr/bin/env bash
+          if [[ "${1:-}" == "--version" ]]; then
+            echo "zenity CI diagnostic shim"
+            exit 0
+          fi
+          printf 'SDL_MESSAGEBOX_DIAGNOSTIC zenity_args:' >&2
+          printf ' %q' "$@" >&2
+          printf '\n' >&2
+          exit 1
+          EOF
+          chmod +x "$root/ci-bin/zenity"
           if [[ ! -f "$root/cstrike/dlls/cs_amd64.so" ]]; then
             echo "ReGameDLL Linux x64 missing: $root/cstrike/dlls/cs_amd64.so" | tee -a "$log"
             exit 1
@@ -219,7 +232,7 @@ jobs:
           set +e
           (
             cd "$root"
-            xvfb-run -a env LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy \
+            xvfb-run -a env PATH="$root/ci-bin:$PATH" LD_LIBRARY_PATH="$root" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 timeout 30s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 4 -log -windowed -w 800 -h 600 -nosound -console -condebug -nojoy \
               +map de_dust2
               +map de_dust2
           ) > "$engine_output" 2>&1
