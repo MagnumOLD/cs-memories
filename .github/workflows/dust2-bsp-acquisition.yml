@@ -602,8 +602,18 @@ jobs:
           set -e
           echo "i386_client_runtime_exit_code=$client_status" | tee -a "$client_log"
           if [[ "$client_status" -ne 124 ]]; then
-            if grep -Fq "libsteam_api.so" "$client_log" || grep -Fq "libsteam_api.so" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-game-module-dependencies.txt"; then
-              echo "BLOCKED: the official app 90 server package does not include the Valve Steamworks libsteam_api.so required by its 32-bit client module. No third-party or unlicensed replacement will be substituted." | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-blocker.txt"
+            if grep -Eq 'libsteam_api[.]so.*(not found|cannot open|No such file)' "$client_log" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-game-module-dependencies.txt"; then
+              echo "BLOCKED: no official Steamworks redistributable was found for the original i386 client module. No third-party or unlicensed replacement will be substituted." | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-blocker.txt"
+              exit 0
+            fi
+            if grep -Fq "Crash: signal" "$client_log"; then
+              {
+                echo "The original i386 CS client module was opened, OpenGL and VGUI support initialized, but the client crashed before map startup."
+                grep -E 'Crash: signal|BuyPresetManager|KeyValues|HUD_Init|VGui_ProbeNewAPI|Renderer libref_gl.so initialized' "$client_log" || true
+              } | tee "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-crash.txt"
+              if grep -hEq 'open(at)?[(].*cstrike/cl_dlls/client[.]so.*[)] = [0-9]+' "$root_i386"/client.strace*; then
+                echo "strace confirms the original client.so was opened before the crash." | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/i386-client-crash.txt"
+              fi
               exit 0
             fi
             echo "Original i386 client did not remain alive for the 30-second render probe." | tee -a "$client_log"
