@@ -81,3 +81,16 @@ The screenshot and temporary generic client binary were removed from the runner 
 The original 32-bit CS client diagnostic in the same run confirms a separate compatibility failure: the original `client.so` opens, OpenGL/VGUI and all dynamic dependencies initialize, but it crashes during `HUD_Init` at `BuyPresetManager::Reset / KeyValues::operator new`. The original x64 CS client module is absent. Thus renderer/BSP scene loading is now proven, but the original CS client, CS HUD, weapon behavior and a playable match are not.
 
 The client log also reports that `maps/de_dust2.nav` is absent. This does not block the GoldSrc BSP scene load; bot/navigation behavior remains unverified and must not be inferred from this renderer smoke test.
+
+
+## Static player spawn clearance — passed 2026-12-19
+
+The BSP inspector now traverses the GoldSrc expanded collision clip-hulls at every player spawn entity origin. A dedicated CI validator requires the approved 40 CT/T spawn points to be outside `CONTENTS_SOLID` for BSP hull 1 (standing player) and hull 2 (crouched player).
+
+The approved Dust2 source reports:
+- 40/40 spawn origins tested;
+- hull 1: 40 `CONTENTS_EMPTY`, 0 solid;
+- hull 2: 40 `CONTENTS_EMPTY`, 0 solid;
+- hull 3 is also recorded for diagnostics and is empty at all 40 spawn origins.
+
+The gate is part of the Dust2 acquisition/audit workflow (Run 93). This is a static point-in-expanded-hull test at spawn origins. It does not validate movement through corridors, jumping, crouching transitions, dynamic collision, line-of-sight, or bot navigation.
