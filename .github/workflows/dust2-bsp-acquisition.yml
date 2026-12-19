@@ -276,6 +276,20 @@ jobs:
           # ReGameDLL artifact is cs_amd64.so, so the base must be cs.so.
           gamedll_linux "dlls/cs.so"
           EOF
+
+          # Keep the CI runtime deterministic: do not execute server/client
+          # startup configs inherited from the HLDS staging package.
+          for game_dir in "$root/cstrike" "$root/valve"; do
+            for config_name in autoexec.cfg server.cfg listenserver.cfg game_init.cfg userconfig.cfg config.cfg; do
+              config_path="$game_dir/$config_name"
+              if [[ -s "$config_path" ]]; then
+                echo "Disabling staged startup config: $config_path" | tee -a "$log"
+                sed -n '1,120p' "$config_path" >> "$log"
+                mv "$config_path" "$config_path.ci-disabled"
+              fi
+            done
+          done
+
           if [[ ! -f "$root/xash3d" ]]; then
             echo "Xash3D executable file missing: $root/xash3d" | tee -a "$log"
             exit 1
