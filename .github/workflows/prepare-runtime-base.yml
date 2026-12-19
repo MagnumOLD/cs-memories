@@ -2,6 +2,11 @@ name: Prepare persistent CS16 runtime base
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/runtime-base.trigger'
 
 permissions:
   contents: write
