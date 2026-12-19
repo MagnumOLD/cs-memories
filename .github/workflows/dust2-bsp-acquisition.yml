@@ -287,8 +287,11 @@ jobs:
             echo "Runtime did not remain alive until the 30-second smoke-test timeout (status=$runtime_status)." | tee -a "$log"
             exit 1
           fi
-          if grep -Eiq 'Error:.*(initialize|load)|Failed to find library|cannot open shared object file|could not load map|failed to load map|map .* not found|couldn.t find.*wad' "$log"; then
-            echo "Runtime reported a GameDLL, map, or WAD loading failure." | tee -a "$log"
+          # Xash3D/ReGameDLL emits non-fatal missing-model warnings when only
+          # the map, official HLDS base files and WADs are staged. Those are
+          # asset-completeness findings, not proof that BSP loading failed.
+          if grep -Eiq 'Failed to find library|cannot open shared object file|could not load map|failed to load map|map .* not found|couldn.t find.*wad|Error:.*(initialize.*(game|server)|load (map|library|gamedll))' "$engine_output"; then
+            echo "Runtime reported a fatal GameDLL, map, or WAD initialization failure." | tee -a "$log"
             exit 1
           fi
           if ! grep -hEq 'open(at)?\(.*cstrike/dlls/cs_amd64[.]so.*\) = [0-9]+' "${trace_files[@]}"; then
@@ -299,11 +302,15 @@ jobs:
             echo "Runtime did not successfully open the approved Dust2 BSP." | tee -a "$log"
             exit 1
           fi
-          if ! grep -Eiq 'Server spawned|Worldspawn|Loading map|de_dust2' "$engine_output"; then
-            echo "Runtime emitted no map initialization evidence." | tee -a "$log"
+          if ! grep -Eiq 'Spawn Server: de_dust2|loading maps/de_dust2[.]bsp' "$engine_output"; then
+            echo "Runtime did not enter the approved Dust2 BSP load path." | tee -a "$log"
             exit 1
           fi
-          echo "Runtime map-load smoke test passed." | tee -a "$log"
+          if ! grep -Eiq '4 player server started|level loaded at' "$engine_output"; then
+            echo "GameDLL did not finish server/map initialization." | tee -a "$log"
+            exit 1
+          fi
+          echo "Runtime map-load smoke test passed: ReGameDLL opened, Dust2 BSP spawned, server level initialized." | tee -a "$log"
 
       - name: Upload source audit reports only (never the BSP or WAD binaries)
         if: always()
