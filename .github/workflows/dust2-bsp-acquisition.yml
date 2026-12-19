@@ -180,6 +180,7 @@ jobs:
           if [[ -d "$GITHUB_WORKSPACE/work/hlds/valve" ]]; then
             echo "Official SteamCMD valve content inventory:" | tee -a "$log"
             find "$GITHUB_WORKSPACE/work/hlds/valve" -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -160 | tee -a "$log"
+            mkdir -p "$root/valve"
             cp -a "$GITHUB_WORKSPACE/work/hlds/valve/." "$root/valve/" 2>/dev/null || true
           else
             echo "SteamCMD did not provide a valve directory; no third-party game archive fallback will be used." | tee -a "$log"
