@@ -143,6 +143,7 @@ def inspect_bsp(path: Path) -> dict:
             "name": name, "width": width, "height": height, "mip_offsets": mip_offsets,
         })
 
+    faces = _records(lumps[LUMP_FACES], FACE, "Face")
     planes = _records(lumps[LUMP_PLANES], PLANE, "Plane")
     nodes = _records(lumps[LUMP_NODES], NODE, "Node")
     clipnodes = _records(lumps[LUMP_CLIPNODES], CLIPNODE, "Clipnode")
@@ -195,7 +196,6 @@ def inspect_bsp(path: Path) -> dict:
     for index, info in enumerate(texinfos):
         if not all(math.isfinite(value) for value in info[:8]):
             raise Bsp30Error(f"Texinfo {index} contains non-finite texture vectors")
-    faces = _records(lumps[LUMP_FACES], FACE, "Face")
     vertices = _records(lumps[LUMP_VERTICES], VERTEX, "Vertex")
     for index, vertex in enumerate(vertices):
         if not all(math.isfinite(value) for value in vertex):
