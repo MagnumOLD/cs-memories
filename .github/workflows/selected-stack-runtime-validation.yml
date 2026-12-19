@@ -249,40 +249,38 @@ jobs:
               # Capture the actual class menu before input, then send a Win32 keyboard event.
               Save-GameFrame '00-class-menu-before-input'
               Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Runtime.InteropServices;
-[StructLayout(LayoutKind.Sequential)]
-public struct KBDINPUT {
-  public ushort wVk;
-  public ushort wScan;
-  public uint dwFlags;
-  public uint time;
-  public UIntPtr dwExtraInfo;
-}
-[StructLayout(LayoutKind.Explicit)]
-public struct INPUTUNION {
-  [FieldOffset(0)] public KBDINPUT ki;
-}
-[StructLayout(LayoutKind.Sequential)]
-public struct INPUT {
-  public uint type;
-  public INPUTUNION U;
-}
-public static class NativeKeyboard {
-  [DllImport("user32.dll", SetLastError=true)]
-  public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
-  [DllImport("user32.dll")]
-  public static extern IntPtr GetForegroundWindow();
-  public static uint PressKey(ushort vk) {
-    INPUT down = new INPUT(); down.type = 1; down.U.ki.wVk = vk;
-    INPUT up = new INPUT(); up.type = 1; up.U.ki.wVk = vk; up.U.ki.dwFlags = 0x0002;
-    INPUT[] events = new INPUT[] { down, up };
-    return SendInput(2, events, Marshal.SizeOf(typeof(INPUT)));
-  }
-}
-'@
+              using System;
+              using System.Runtime.InteropServices;
+              [StructLayout(LayoutKind.Sequential)]
+              public struct KBDINPUT {
+                public ushort wVk;
+                public ushort wScan;
+                public uint dwFlags;
+                public uint time;
+                public UIntPtr dwExtraInfo;
+              }
+              [StructLayout(LayoutKind.Explicit)]
+              public struct INPUTUNION {
+                [FieldOffset(0)] public KBDINPUT ki;
+              }
+              [StructLayout(LayoutKind.Sequential)]
+              public struct INPUT {
+                public uint type;
+                public INPUTUNION U;
+              }
+              public static class NativeKeyboard {
+                [DllImport("user32.dll", SetLastError=true)]
+                public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+                [DllImport("user32.dll")]
+                public static extern IntPtr GetForegroundWindow();
+                public static uint PressKey(ushort vk) {
+                  INPUT down = new INPUT(); down.type = 1; down.U.ki.wVk = vk;
+                  INPUT up = new INPUT(); up.type = 1; up.U.ki.wVk = vk; up.U.ki.dwFlags = 0x0002;
+                  INPUT[] events = new INPUT[] { down, up };
+                  return SendInput(2, events, Marshal.SizeOf(typeof(INPUT)));
+                }
+              }
+              '@
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
               Start-Sleep -Milliseconds 1000
