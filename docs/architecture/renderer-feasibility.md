@@ -17,7 +17,7 @@ The pinned engine source is Xash3D FWGS commit `8bf7e770d8ca5d78392c5f7543dfbbd4
 Relevant upstream source locations:
 
 - [Renderer interface](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/ref_api.h) — versioned engine/renderer contract.
-- [Renderer lifecycle manager](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/client/ref_common.c) — renderer loading and interface exchange.
+- [Renderer lifecycle manager](https://github.com/FWGS/xash3d-fwgs/blob/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/engine/client/dll_int/ref_common.c) — renderer loading and interface exchange.
 - [OpenGL renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/gl) — hardware rendering path.
 - [Software renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/soft) — compatibility/reference fallback.
 - [Null renderer](https://github.com/FWGS/xash3d-fwgs/tree/8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c/ref/null) — headless backend.
@@ -84,6 +84,20 @@ Height data must initially be treated as a material input for parallax or normal
 | R3 — shader material | base color + normal + roughness path | stable lighting, correct UVs/tangents, no gameplay or asset-source mutation |
 | R4 — lighting | shadow/AO/reflection experiments | per-feature toggles, visual review, GPU/CPU timing, fallback behavior |
 | R5 — release gate | compatibility and performance report | no renderer crash, no map regression, measured frame-time and memory budget |
+
+## Pinned-source API audit — 2026-12-19
+
+The pinned checkout was inspected directly. The renderer lifecycle path is implemented in
+`engine/client/dll_int/ref_common.c` (not `engine/client/ref_common.c`):
+
+- The engine resolves the renderer's `GetRefAPI` export and negotiates `REF_API_VERSION` before calling renderer initialization.
+- The pinned `engine/ref_api.h` declares `REF_API_VERSION 20`; the renderer contract includes `R_Init`, `R_RenderScene`, `GL_LoadTextureFromBuffer`, and the renderer-owned `R_FillRenderAPI` / `R_FillTriAPI` callbacks.
+- The client render extension in `common/render_api.h` declares `CL_RENDER_INTERFACE_VERSION 37`. This is a separate interface version and must not be confused with the renderer-module API version.
+- The OpenGL module enters video initialization through `R_Init` in `ref/gl/gl_opengl.c`, requesting the `REF_GL` context.
+- World and brush surface submission is concentrated in `ref/gl/gl_rsurf.c` (`R_DrawWorld`, `R_DrawBrushModel`); scene orchestration is in `ref/gl/gl_rmain.c`; texture binding and draw submission helpers are in `ref/gl/gl_backend.c`.
+- The pinned OpenGL path still contains compatibility-profile immediate-mode calls (`pglBegin` / `pglEnd`) in world-surface and 2D drawing code, alongside buffer-based draw calls. A core-profile-only rewrite cannot be assumed to work without a broader compatibility audit.
+
+These findings refine the initial architecture choice: prototype shader work at the existing OpenGL renderer boundary, first with a compatibility context and a tightly scoped surface/material path. Do not change the renderer ABI or request a core-only context as part of the first prototype. Instrument and preserve the existing BSP lightmap, decal, translucent-surface, water, sprite, and studio-model paths. Exact shader insertion points and state ownership still require a compile-tested branch before implementation.
 
 ## Explicitly unproven
 
