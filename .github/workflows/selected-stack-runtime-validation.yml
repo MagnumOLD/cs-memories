@@ -72,8 +72,10 @@ jobs:
           # Explicitly open the CT appearance menu on the server, then select SAS once that state is active.
           $clientCommands.Add('cmd jointeam 2')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('cmd joinclass 3')
-          for ($i = 0; $i -lt 20; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 5; $i++) {
+            $clientCommands.Add('cmd joinclass 3')
+            for ($j = 0; $j -lt 12; $j++) { $clientCommands.Add('wait') }
+          }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
           $clientCommands.Add('noclip')
           $clientCommands.Add('cl_forwardspeed 250')
