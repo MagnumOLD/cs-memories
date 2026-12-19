@@ -174,8 +174,8 @@ jobs:
             find work/dust2-wads -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -100
           } >> "$log"
           mkdir -p "$root/cstrike/maps" "$root/valve"
-          if [[ ! -s "$root/valve/pak0.pak" ]]; then
-            echo "NOTICE: Half-Life base assets (valve/pak0.pak) are absent; runtime map loading cannot be considered valid without the licensed Valve resource directory." | tee -a "$log"
+          if [[ ! -s "$root/valve/gfx.wad" && ! -d "$root/valve/sprites" ]]; then
+            echo "NOTICE: Half-Life base assets are absent; runtime map loading requires the licensed Valve resource directory (SteamPipe installs are unpacked and do not necessarily contain pak0.pak)." | tee -a "$log"
           fi
           cp work/dust2-bsp/input/de_dust2.bsp "$root/cstrike/maps/de_dust2.bsp"
           for wad in halflife.wad decals.wad cs_dust.wad; do
