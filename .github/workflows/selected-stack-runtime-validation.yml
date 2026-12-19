@@ -236,7 +236,7 @@ jobs:
           $frames = @(Get-ChildItem screenshots -Filter '*.png' -File -ErrorAction SilentlyContinue)
           if ($frames.Count -lt 3) { throw "Interactive evidence incomplete: expected 3 live screenshots, found $($frames.Count)." }
           $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
-          $playerOrigin = [regex]::Match($finalLog, 'enttools->ent_info\(\): ent_info 1[\s\S]{0,1000}?origin: (-?\d+) (-?\d+) (-?\d+)')
+          $playerOrigin = [regex]::Match($finalLog, 'enttools->ent_info\(\): ent_info 1[\s\S]{0,2000}?\r?\norigin: (-?\d+) (-?\d+) (-?\d+)')
           $positionVerified = $false
           if ($playerOrigin.Success) {
             $px = [int]$playerOrigin.Groups[1].Value
