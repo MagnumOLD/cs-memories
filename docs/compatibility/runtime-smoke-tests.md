@@ -21,3 +21,13 @@ This is deliberately a **process-start/liveness gate**, not a game-runtime accep
 5. Start a local match and exercise round, buy, weapon, and bot flows.
 
 A successful process-start probe must never be reported as a successful map load or a playable game.
+
+## Dust2 full-runtime gate — 2026-12-19
+
+The approved BSP and three WAD inputs are successfully staged and audited in CI. The BSP↔WAD reconciliation and baseline gameplay self-audit pass; this is source validation only.
+
+The first real Xash3D map-load attempts have **not** passed. The staged Linux runtime contains the engine, renderer, ReGameDLL and WADs, but its `valve` directory contains only `extras.pk3` and a minimal `liblist.gam`; the actual Half-Life base game resource directory is absent. The upstream Xash3D installation instructions explicitly require the `valve` directory from Half-Life. The fact that SteamPipe installations unpack assets rather than necessarily containing a legacy `pak0.pak` is accounted for: a future check must recognize unpacked files too.
+
+Earlier runtime attempts also exposed two test-harness defects, now corrected in the workflow: the shell command accidentally split the `+map` argument onto a separate line, and a real `zenity` dialog could block a headless CI runner. The current workflow uses a single-line launch command and a non-blocking diagnostic shim. A successful result still requires an actual successful open/load of `cstrike/maps/de_dust2.bsp`; a staged file, process exit code, or `-help` probe is insufficient.
+
+**Current status:** BSP/WAD source audit complete; full engine map-load acceptance remains blocked until the runtime receives a complete, legally obtained Half-Life `valve` resource directory (SteamPipe/unpacked layout is acceptable). Do not obtain or commit game files from unverified mirrors. The user must not provide Steam credentials or session tokens.
