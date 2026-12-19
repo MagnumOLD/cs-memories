@@ -113,8 +113,7 @@ jobs:
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # GoldSrc command buffer needs frame waits: +map returns before the local player spawns.
           $spawnWait = 1..120 | ForEach-Object { '+wait' }
-          $travelWait = 1..150 | ForEach-Object { '+wait' }
-          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2') + $spawnWait + @('+sv_cheats','1','+noclip','+forward') + $travelWait + @('-forward','+cl_showpos','1')
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2','+cl_showpos','1') + $spawnWait + @('+sv_cheats','1','+noclip')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
@@ -150,6 +149,7 @@ jobs:
           public static class GameWindowCapture {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           '@
             $p.Refresh()
@@ -167,7 +167,38 @@ jobs:
                 $shot = Join-Path $PWD 'screenshots/dust2-desktop.png'
                 $bitmap.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
                 Write-Host "Captured CT spawn baseline: $shot ($($bitmap.Width)x$($bitmap.Height), $((Get-Item $shot).Length) bytes)"
-              # Travel is driven by delayed +wait/+forward commands before this genuine desktop capture.
+              # noclip is now confirmed active after map/player spawn; inject movement into the focused game.
+              Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GameKeyboardInput {
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+            public static void Hold(byte key, int milliseconds) {
+              keybd_event(key, 0, 0, UIntPtr.Zero);
+              System.Threading.Thread.Sleep(milliseconds);
+              keybd_event(key, 0, 2, UIntPtr.Zero);
+            }
+          }
+          '@
+              foreach ($waypoint in @(
+                @{ Name = 'waypoint-w'; Key = 0x57; Ms = 1800 },
+                @{ Name = 'waypoint-d'; Key = 0x44; Ms = 900 },
+                @{ Name = 'waypoint-w2'; Key = 0x57; Ms = 1800 }
+              )) {
+                [GameKeyboardInput]::Hold([byte]$waypoint.Key, [int]$waypoint.Ms)
+                Start-Sleep -Seconds 2
+                $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics2 = [System.Drawing.Graphics]::FromImage($bitmap2)
+                try {
+                  $graphics2.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
+                  $bitmap2.Save($waypointShot, [System.Drawing.Imaging.ImageFormat]::Png)
+                  Write-Host "Captured $($waypoint.Name): $waypointShot"
+                } finally {
+                  $graphics2.Dispose()
+                  $bitmap2.Dispose()
+                }
+              }
               } finally {
                 $graphics.Dispose()
                 $bitmap.Dispose()
