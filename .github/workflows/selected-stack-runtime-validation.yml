@@ -122,9 +122,7 @@ jobs:
           maxplayers
           mp_limitteams
           mp_autoteambalance
-          status2
           ent_list info_player_start
-          ent_getvars 1
           wait 120
           jointeam 2
           wait 60
@@ -133,17 +131,37 @@ jobs:
           joinclass 1
           wait 60
           menuselect 1
-          wait 120
+          wait 60
+          slot10
+          wait 30
+          noclip
+          wait 30
+          cl_yawspeed 150
+          cl_pitchspeed 150
+          cl_forwardspeed 400
+          cl_upspeed 320
+          echo CS_MEMORIES_ROUTE_BEGIN
+          +right
+          wait 19
+          -right
+          +forward
+          wait 109
+          -forward
+          +jump
+          wait 46
+          -jump
+          +left
+          wait 4
+          -left
+          +lookdown
+          wait 14
+          -lookdown
+          wait 30
+          echo CS_MEMORIES_ROUTE_ARRIVED
           noclip
           wait 60
-          echo CS_MEMORIES_PRE_MOVE
-          +forward
-          wait 120
-          -forward
-          wait 120
-          echo CS_MEMORIES_POST_MOVE
+          echo CS_MEMORIES_ROUTE_END
           status2
-          ent_getvars 1
           echo CS_MEMORIES_CLIENT_CFG_END
           makehelp
           '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
@@ -254,11 +272,11 @@ jobs:
                 Write-Host "Captured live game frame: $path"
               }
               Start-Sleep -Seconds 15
-              Save-GameFrame '01-client-config-progress'
-              Start-Sleep -Seconds 30
-              Save-GameFrame '02-after-ct-and-noclip'
-              Start-Sleep -Seconds 35
-              Save-GameFrame '03-after-forward-probe'
+              Save-GameFrame '01-route-in-progress'
+              Start-Sleep -Seconds 20
+              Save-GameFrame '02-at-advertising-structure'
+              Start-Sleep -Seconds 20
+              Save-GameFrame '03-position-stability-check'
               Write-Host 'Captured live frames around the in-engine movement probe.'
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
@@ -302,11 +320,13 @@ jobs:
           $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
           if ($finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_BEGIN' -or
               $finalLog -notmatch 'CS_MEMORIES_CLIENT_CFG_END' -or
+              $finalLog -notmatch 'CS_MEMORIES_ROUTE_BEGIN' -or
+              $finalLog -notmatch 'CS_MEMORIES_ROUTE_END' -or
               $finalLog -notmatch 'ucmd->noclip\(\)' -or $finalLog -notmatch 'noclip ON') {
-            throw 'The client-side runtime config did not complete through noclip; inspect engine.log.'
+            throw 'The in-engine route sequence did not complete; inspect engine.log and live screenshots.'
           }
-          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; client-side config and noclip activation recorded."
-          Write-Host 'Team selection and movement are retained as visual evidence; target position is not claimed.'
+          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; CT selection, noclip and route sequence recorded."
+          Write-Host 'The actual target position must still be confirmed visually from the final frames.'
 
       - name: Upload runtime evidence
         if: always()
