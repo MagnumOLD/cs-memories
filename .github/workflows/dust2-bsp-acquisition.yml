@@ -209,12 +209,16 @@ jobs:
           (
             cd "$root"
             LD_LIBRARY_PATH="$root" \
-              xvfb-run -a timeout 20s ./xash3d -game cstrike -dev 2 -log -windowed -w 800 -h 600 -nosound -console -condebug \
+              xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 timeout 20s strace -f -o "$root/xash3d.strace" -e trace=process,file ./xash3d -game cstrike -dev 2 -log -windowed -w 800 -h 600 -nosound -console -condebug \
               +map de_dust2
           ) >> "$log" 2>&1
           runtime_status=$?
           set -e
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
+          if [[ -f "$root/xash3d.strace" ]]; then
+            echo "===== Xash3D syscall diagnostics (missing files, process launch, exits) =====" >> "$log"
+            grep -E 'execve\\(|ENOENT|EACCES|exit_group|exited with' "$root/xash3d.strace" | tail -160 >> "$log" || true
+          fi
           while IFS= read -r engine_log; do
             echo "===== $engine_log =====" >> "$log"
             cat "$engine_log" >> "$log"
