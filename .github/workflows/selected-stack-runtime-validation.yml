@@ -163,10 +163,14 @@ jobs:
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           public static class GameKeyboardInput {
-            public static void Hold(byte key, int milliseconds) {
-              GameWindowCapture.keybd_event(key, 0, 0, UIntPtr.Zero);
+            [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+            public static bool Hold(IntPtr hWnd, byte key, int scanCode, int milliseconds) {
+              IntPtr down = new IntPtr(1 | (scanCode << 16));
+              IntPtr up = new IntPtr(unchecked((int)0xC0000001) | (scanCode << 16));
+              bool sentDown = PostMessage(hWnd, 0x0100, new IntPtr(key), down);
               System.Threading.Thread.Sleep(milliseconds);
-              GameWindowCapture.keybd_event(key, 0, 2, UIntPtr.Zero);
+              bool sentUp = PostMessage(hWnd, 0x0101, new IntPtr(key), up);
+              return sentDown && sentUp;
             }
           }
           '@
@@ -210,11 +214,11 @@ jobs:
               }
 
               foreach ($waypoint in @(
-                @{ Name = 'waypoint-w'; Key = 0x57; Ms = 1800 },
-                @{ Name = 'waypoint-d'; Key = 0x44; Ms = 900 },
-                @{ Name = 'waypoint-w2'; Key = 0x57; Ms = 1800 }
+                @{ Name = 'waypoint-w'; Key = 0x57; Scan = 0x11; Ms = 1800 },
+                @{ Name = 'waypoint-d'; Key = 0x44; Scan = 0x20; Ms = 900 },
+                @{ Name = 'waypoint-w2'; Key = 0x57; Scan = 0x11; Ms = 1800 }
               )) {
-                [GameKeyboardInput]::Hold([byte]$waypoint.Key, [int]$waypoint.Ms)
+                if (-not [GameKeyboardInput]::Hold($hwnd, [byte]$waypoint.Key, [int]$waypoint.Scan, [int]$waypoint.Ms)) { throw 'PostMessage could not queue movement key events to the game window.' }
                 Start-Sleep -Seconds 2
                 $waypointShot = Join-Path $PWD ("screenshots/$($waypoint.Name).png")
                 $bitmap2 = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
