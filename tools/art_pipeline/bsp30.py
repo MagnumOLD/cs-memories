@@ -14,8 +14,15 @@ EDGE = struct.Struct("<HH")
 I32 = struct.Struct("<i")
 LUMP_COUNT = 15
 MAX_RECORDS = 2_000_000
-LUMP_ENTITIES, LUMP_TEXTURES, LUMP_VERTICES = 0, 2, 3
-LUMP_TEXINFO, LUMP_FACES, LUMP_EDGES, LUMP_SURFEDGES, LUMP_MODELS = 6, 7, 12, 13, 14
+LUMP_ENTITIES, LUMP_PLANES, LUMP_TEXTURES, LUMP_VERTICES = 0, 1, 2, 3
+LUMP_VISIBILITY, LUMP_NODES = 4, 5
+LUMP_TEXINFO, LUMP_FACES, LUMP_CLIPNODES, LUMP_LEAVES = 6, 7, 9, 10
+LUMP_MARKSURFACES, LUMP_EDGES, LUMP_SURFEDGES, LUMP_MODELS = 11, 12, 13, 14
+PLANE = struct.Struct("<4fi")
+NODE = struct.Struct("<i2h6h2H")
+CLIPNODE = struct.Struct("<i2h")
+LEAF = struct.Struct("<ii6h2H4B")
+U16 = struct.Struct("<H")
 DMODEL = struct.Struct("<9f7i")
 
 class Bsp30Error(ValueError):
@@ -65,6 +72,42 @@ def _records(blob: bytes, record: struct.Struct, label: str):
         raise Bsp30Error(f"{label} lump exceeds the safety record limit")
     return [record.unpack_from(blob, pos) for pos in range(0, len(blob), record.size)]
 
+def _walk_bsp_tree(root: int, records: list[tuple], label: str) -> tuple[set[int], Counter, int]:
+    if root < 0:
+        return set(), Counter({root: 1}), 0
+    visited: set[int] = set()
+    terminal_contents: Counter = Counter()
+    state: dict[int, int] = {}
+    max_depth = 0
+    stack = [(root, 1, False)]
+    while stack:
+        index, depth, leaving = stack.pop()
+        if leaving:
+            state[index] = 2
+            continue
+        if index < 0 or index >= len(records):
+            raise Bsp30Error(f"{label} references out-of-range node {index}")
+        color = state.get(index, 0)
+        if color == 1:
+            raise Bsp30Error(f"{label} contains a cycle at node {index}")
+        if color == 2:
+            continue
+        state[index] = 1
+        visited.add(index)
+        max_depth = max(max_depth, depth)
+        stack.append((index, depth, True))
+        for child in reversed(records[index][1:3]):
+            if child < 0:
+                terminal_contents[child] += 1
+            else:
+                if child >= len(records):
+                    raise Bsp30Error(f"{label} child {child} is outside the node lump")
+                if state.get(child) == 1:
+                    raise Bsp30Error(f"{label} contains a cycle from node {index} to {child}")
+                if state.get(child) != 2:
+                    stack.append((child, depth + 1, False))
+    return visited, terminal_contents, max_depth
+
 def inspect_bsp(path: Path) -> dict:
     data = path.read_bytes()
     lumps = _read_lumps(data)
@@ -100,6 +143,54 @@ def inspect_bsp(path: Path) -> dict:
             "name": name, "width": width, "height": height, "mip_offsets": mip_offsets,
         })
 
+    planes = _records(lumps[LUMP_PLANES], PLANE, "Plane")
+    nodes = _records(lumps[LUMP_NODES], NODE, "Node")
+    clipnodes = _records(lumps[LUMP_CLIPNODES], CLIPNODE, "Clipnode")
+    leaves = _records(lumps[LUMP_LEAVES], LEAF, "Leaf")
+    marksurfaces = [item[0] for item in _records(lumps[LUMP_MARKSURFACES], U16, "Marksurface")]
+    visibility = lumps[LUMP_VISIBILITY]
+
+    for index, plane in enumerate(planes):
+        if not all(math.isfinite(value) for value in plane[:4]):
+            raise Bsp30Error(f"Plane {index} contains non-finite values")
+        if sum(value * value for value in plane[:3]) <= 1e-12:
+            raise Bsp30Error(f"Plane {index} has a zero normal")
+
+    for index, node in enumerate(nodes):
+        plane_index, child0, child1 = node[:3]
+        if plane_index < 0 or plane_index >= len(planes):
+            raise Bsp30Error(f"Node {index} references missing plane {plane_index}")
+        mins, maxs = node[3:6], node[6:9]
+        if any(mins[axis] > maxs[axis] for axis in range(3)):
+            raise Bsp30Error(f"Node {index} has inverted bounds")
+        first_face, face_count = node[9:11]
+        if first_face + face_count > len(faces):
+            raise Bsp30Error(f"Node {index} has an invalid face range")
+        for child in (child0, child1):
+            if child >= 0 and child >= len(nodes):
+                raise Bsp30Error(f"Node {index} references missing child node {child}")
+            if child < 0 and (-child - 1) >= len(leaves):
+                raise Bsp30Error(f"Node {index} references missing leaf {-child - 1}")
+
+    for index, clipnode in enumerate(clipnodes):
+        plane_index, child0, child1 = clipnode
+        if plane_index < 0 or plane_index >= len(planes):
+            raise Bsp30Error(f"Clipnode {index} references missing plane {plane_index}")
+        for child in (child0, child1):
+            if child >= 0 and child >= len(clipnodes):
+                raise Bsp30Error(f"Clipnode {index} references missing child clipnode {child}")
+
+    for index, leaf in enumerate(leaves):
+        visofs = leaf[1]
+        if visofs < -1 or (visofs >= 0 and visofs >= len(visibility)):
+            raise Bsp30Error(f"Leaf {index} has an invalid visibility offset {visofs}")
+        mins, maxs = leaf[2:5], leaf[5:8]
+        if any(mins[axis] > maxs[axis] for axis in range(3)):
+            raise Bsp30Error(f"Leaf {index} has inverted bounds")
+        first_marksurface, marksurface_count = leaf[8:10]
+        if first_marksurface + marksurface_count > len(marksurfaces):
+            raise Bsp30Error(f"Leaf {index} has an invalid marksurface range")
+
     texinfos = _records(lumps[LUMP_TEXINFO], TEXINFO, "Texinfo")
     for index, info in enumerate(texinfos):
         if not all(math.isfinite(value) for value in info[:8]):
@@ -128,6 +219,49 @@ def inspect_bsp(path: Path) -> dict:
                               "bounds_max": list(maxs), "origin": list(origin),
                               "first_face": first_face, "face_count": face_count})
     entity_counts = Counter(entity.get("classname", "<unnamed>") for entity in entities)
+    for model_index, model in enumerate(models):
+        headnodes = model[9:13]
+        for hull, root in enumerate(headnodes):
+            limit = len(nodes) if hull == 0 else len(clipnodes)
+            if root >= 0 and root >= limit:
+                raise Bsp30Error(f"Model {model_index} hull {hull} references missing node {root}")
+            if hull == 0 and root < 0 and (-root - 1) >= len(leaves):
+                raise Bsp30Error(f"Model {model_index} hull 0 references missing leaf {-root - 1}")
+
+    hull_summaries = []
+    for hull in range(4):
+        roots = [model[9 + hull] for model in models]
+        tree_records = nodes if hull == 0 else clipnodes
+        label = "render node tree" if hull == 0 else f"collision hull {hull}"
+        reachable: set[int] = set()
+        contents: Counter = Counter()
+        maximum_depth = 0
+        for root in roots:
+            visited, terminal, depth = _walk_bsp_tree(root, tree_records, label)
+            reachable.update(visited)
+            contents.update(terminal)
+            maximum_depth = max(maximum_depth, depth)
+        hull_summaries.append({
+            "hull": hull,
+            "root_count": len(roots),
+            "reachable_node_count": len(reachable),
+            "terminal_contents_counts": dict(sorted(contents.items())),
+            "maximum_tree_depth": maximum_depth,
+        })
+    collision_plane_indices = sorted({item[0] for item in clipnodes})
+    collision_plane_blob = b"".join(PLANE.pack(*planes[index]) for index in collision_plane_indices)
+    collision_summary = {
+        "plane_count": len(planes),
+        "render_node_count": len(nodes),
+        "clipnode_count": len(clipnodes),
+        "leaf_count": len(leaves),
+        "marksurface_count": len(marksurfaces),
+        "visibility_bytes": len(visibility),
+        "clipnode_lump_sha256": hashlib.sha256(lumps[LUMP_CLIPNODES]).hexdigest(),
+        "collision_plane_index_count": len(collision_plane_indices),
+        "collision_plane_records_sha256": hashlib.sha256(collision_plane_blob).hexdigest(),
+        "hulls": hull_summaries,
+    }
     player_spawns, bomb_targets, buy_zones = [], [], []
     for entity in entities:
         classname = entity.get("classname", "")
@@ -156,8 +290,14 @@ def inspect_bsp(path: Path) -> dict:
             else:
                 bomb_targets.append(record)
 
+    for index, face_index in enumerate(marksurfaces):
+        if face_index >= len(faces):
+            raise Bsp30Error(f"Marksurface {index} references missing face {face_index}")
+
     for face_index, face in enumerate(faces):
         plane_index, side, first_edge, edge_count, texinfo_index = face[:5]
+        if plane_index >= len(planes):
+            raise Bsp30Error(f"Face {face_index} references missing plane {plane_index}")
         if texinfo_index >= len(texinfos):
             raise Bsp30Error(f"Face {face_index} references missing texinfo {texinfo_index}")
         if first_edge < 0 or edge_count < 0 or first_edge + edge_count > len(surfedges):
@@ -241,6 +381,7 @@ def inspect_bsp(path: Path) -> dict:
             x["name"] for x in texture_entries if not x["embedded"] and x["name"] is not None
         ),
         "textures": texture_entries,
+        "collision_summary": collision_summary,
         "geometry_summary": {
             "face_count": len(mappings),
             "vertex_count": len(vertices),
