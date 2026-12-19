@@ -16,20 +16,34 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
+      - name: Restore cached expanded runtime base
+        id: runtime-cache
+        uses: actions/cache@v4
+        with:
+          path: engine
+          key: xash3d-runtime-base-v1-deecee5f4810dd43094b0f51f003e5f7cc090f364e405b3fd5241a08f230edeb
+
       - name: Restore prepared Xash3D + CS16Client + CS 1.6 base
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          RUNTIME_CACHE_HIT: ${{ steps.runtime-cache.outputs.cache-hit }}
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = 'xash3d-runtime-base-v1'
           New-Item -ItemType Directory -Force -Path artifacts, engine | Out-Null
-          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base*' --dir artifacts
-          if ($LASTEXITCODE -ne 0) { throw 'Prepared runtime base release asset could not be downloaded' }
-          $expectedHash = ((Get-Content 'artifacts/cs-memories-runtime-base.zip.sha256' -Raw).Trim() -split '\s+')[0]
-          $actualHash = (Get-FileHash 'artifacts/cs-memories-runtime-base.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualHash -ne $expectedHash) { throw 'Persistent runtime base SHA-256 verification failed' }
-          Expand-Archive -LiteralPath 'artifacts/cs-memories-runtime-base.zip' -DestinationPath engine -Force
+          $expectedHash = 'deecee5f4810dd43094b0f51f003e5f7cc090f364e405b3fd5241a08f230edeb'
+          if ($env:RUNTIME_CACHE_HIT -ne 'true') {
+            gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base*' --dir artifacts
+            if ($LASTEXITCODE -ne 0) { throw 'Prepared runtime base release asset could not be downloaded' }
+            $assetHash = ((Get-Content 'artifacts/cs-memories-runtime-base.zip.sha256' -Raw).Trim() -split '\s+')[0]
+            $actualHash = (Get-FileHash 'artifacts/cs-memories-runtime-base.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($assetHash -ne $expectedHash -or $actualHash -ne $expectedHash) { throw 'Persistent runtime base SHA-256 verification failed' }
+            Expand-Archive -LiteralPath 'artifacts/cs-memories-runtime-base.zip' -DestinationPath engine -Force
+            Write-Host 'Runtime cache miss: downloaded, verified and expanded the immutable base.'
+          } else {
+            Write-Host 'Runtime cache hit: skipped the 510 MB download and archive extraction.'
+          }
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'Prepared base is missing Dust2' }
           if (-not (Test-Path 'engine/cstrike/liblist.gam')) { throw 'Prepared base is missing CS16Client metadata' }
           $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
