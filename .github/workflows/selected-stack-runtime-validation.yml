@@ -112,6 +112,7 @@ jobs:
           noclip
           wait 300
           echo CS_MEMORIES_RUNTIME_CFG_END
+          makehelp
           '@ | Add-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
           Write-Host 'Appended delayed runtime test commands to cstrike/listenserver.cfg'
 
@@ -254,6 +255,14 @@ jobs:
             } else {
               throw 'The game process has no desktop window handle; screenshot capture unavailable in this runner session.'
             }
+          }
+          $helpFiles = Get-ChildItem engine -Filter 'help.txt' -File -Recurse -ErrorAction SilentlyContinue
+          if ($helpFiles) {
+            $helpSource = $helpFiles | Sort-Object { $_.Length } -Descending | Select-Object -First 1
+            Copy-Item -LiteralPath $helpSource.FullName -Destination 'xash-help.txt' -Force
+            Write-Host "Captured generated Xash3D command reference: $($helpSource.FullName) ($($helpSource.Length) bytes)"
+          } else {
+            Write-Warning 'makehelp did not create help.txt in the engine tree.'
           }
           if (Test-Path -LiteralPath $runtimeLog) {
             Write-Host '--- Xash3D client engine.log ---'
