@@ -114,11 +114,14 @@ jobs:
           if (-not $engineExe) { throw 'No Xash3D executable available for runtime test' }
           $engineDir = Split-Path $engineExe.FullName
           $helpLog = Join-Path $PWD 'xash-help.txt'
-          Push-Location $engineDir
-          try {
-            & $engineExe.FullName -help 2>&1 | Out-File $helpLog -Encoding utf8
-            Write-Host "Xash3D -help exit code: $LASTEXITCODE"
-          } finally { Pop-Location }
+          $helpErr = Join-Path $PWD 'xash-help.stderr.txt'
+          $helpProcess = Start-Process -FilePath $engineExe.FullName -ArgumentList @('-help') -WorkingDirectory $engineDir -PassThru -RedirectStandardOutput $helpLog -RedirectStandardError $helpErr
+          if (-not $helpProcess.WaitForExit(10000)) {
+            Stop-Process -Id $helpProcess.Id -Force -ErrorAction SilentlyContinue
+            Write-Host 'Xash3D -help exceeded 10 seconds and was terminated for diagnostics'
+          } else {
+            Write-Host "Xash3D -help exit code: $($helpProcess.ExitCode)"
+          }
 
           $stdout = Join-Path $PWD 'xash-runtime.stdout.log'
           $stderr = Join-Path $PWD 'xash-runtime.stderr.log'
@@ -165,6 +168,7 @@ jobs:
             xash-runtime.stdout.log
             xash-runtime.stderr.log
             xash-help.txt
+            xash-help.stderr.txt
             steamcmd/logs
             engine/**/*.log
             engine/**/liblist.gam
