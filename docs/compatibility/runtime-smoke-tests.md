@@ -49,3 +49,16 @@ Run 48's staged runtime log contains **142 unique missing model/sprite paths**. 
 - 19 sprites.
 
 These are missing from the deliberately incomplete CI staging directory used for the dedicated-server probe. They are **not** evidence that a complete licensed Counter-Strike client installation lacks the files. The earlier app 90 invocation omitted the `cstrike` mod selection and the staging copy; Run 55 now tests the corrected official app 90 `cstrike` path. The new `tools.art_pipeline.audit_runtime_missing_assets` parser emits a deduplicated, categorized JSON inventory from the runtime log; the Dust2 workflow publishes that report with the other diagnostics. The inventory is a completeness aid, not proof of visual rendering.
+
+
+## Dust2 runtime update — 2026-12-19
+
+The earlier Run 48 count of 142 missing model/sprite paths was caused by incomplete CI staging, not proof that app 90 lacked those assets. The workflow now explicitly selects the Counter-Strike mod, copies the official `hlds/cstrike` tree into the temporary runtime, and restores the pinned ReGameDLL after staging. In the generic client render log, the original player models, weapon models and sprites are enumerated without `Could not load model` warnings.
+
+A dedicated Xash3D/ReGameDLL map load passed in [Run 83](https://github.com/MagnumOLD/cs-memories/actions/runs/50427320025): the engine opened `cs_amd64.so` and the approved Dust2 BSP, spawned the map, started the 4-player server and reported `level loaded`.
+
+For a renderer-only client test, CI builds a temporary 64-bit generic client module from pinned [FWGS/hlsdk-portable](https://github.com/FWGS/hlsdk-portable/tree/b562490665c48d273f352d62228577cd003c4d92). This module is never shipped and is not the Counter-Strike client. It has loaded Dust2, connected to the local server and exercised the renderer; its generic Half-Life HUD does not understand CS-specific messages such as Money, RoundTime and ScoreAttrib. The screenshot capture gate is being validated separately. No screenshot or proprietary game binary is uploaded as a workflow artifact.
+
+The original 32-bit CS client module was also tested with the pinned i386 Xash3D build. Its `libsteam_api.so` and SDL dependencies resolve, and the module is opened, but it crashes during `HUD_Init` in `BuyPresetManager::Reset / KeyValues::operator new`. This is a genuine client compatibility issue. The original x64 CS client module is not available in the staged content. Thus current evidence is engine/BSP scene initialization, not a fully functional original CS client or playable match.
+
+The old 142-path inventory should be read as a record of the incomplete Run 48 staging only. The new client-side inventory is generated from the actual client render log and is published separately from the dedicated-server log.
