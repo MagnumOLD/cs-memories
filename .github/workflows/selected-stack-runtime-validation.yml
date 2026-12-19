@@ -115,11 +115,21 @@ jobs:
           '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
           @'
           echo CS_MEMORIES_CLIENT_CFG_BEGIN
-          setinfo _vgui_old_menus 1
+          status2
+          ent_list info_player_start
+          maxplayers
+          mp_limitteams
+          mp_autoteambalance
+          bot_quota
+          yb_quota
           wait 120
           jointeam 2
           wait 60
+          menuselect 2
+          wait 60
           joinclass 1
+          wait 60
+          menuselect 1
           wait 120
           noclip
           wait 60
@@ -129,6 +139,7 @@ jobs:
           -forward
           wait 120
           echo CS_MEMORIES_POST_MOVE
+          status2
           echo CS_MEMORIES_CLIENT_CFG_END
           makehelp
           '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
@@ -145,7 +156,7 @@ jobs:
           $runtimeLog = Join-Path $engineDir 'engine.log'
           # -dev 4 enables sv_cheats in Xash3D's listen server during SV_Init.
           # Keep the game view visible; runtime commands are executed from listenserver.cfg.
-          $runtimeArgs = @('-maxplayers','32','-game','cstrike','-log','-dev','4','+map','de_dust2','+cl_showpos','1','+wait','120','+exec','cs-memories-client.cfg')
+          $runtimeArgs = @('-maxplayers','32','-game','cstrike','-log','-dev','4','+setinfo','_vgui_old_menus','1','+map','de_dust2','+cl_showpos','1','+wait','120','+exec','cs-memories-client.cfg')
           Write-Host "Launching documented main executable: $($engineExe.FullName)"
           Write-Host "Working directory: $engineDir"
           Write-Host "Arguments: $($runtimeArgs -join ' ')"
