@@ -497,6 +497,13 @@ jobs:
           sudo apt-get install -y libc6:i386 libstdc++6:i386 libgcc-s1:i386 libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 libx11-6:i386 libxext6:i386 libxrandr2:i386 libxcursor1:i386 libxi6:i386 libxss1:i386 libxfixes3:i386 libxrender1:i386 libxkbcommon0:i386 libasound2:i386 libpulse0:i386 libudev1:i386 libdbus-1-3:i386 libfreetype6:i386 libopus0:i386 libvorbis0a:i386 libvorbisfile3:i386 libogg0:i386 libbz2-1.0:i386
           archive="$GITHUB_WORKSPACE/work/xash3d-i386-artifact/xash3d-fwgs-linux-i386.tar.gz"
           test -s "$archive"
+          expected_i386_sha256="3421dc9c19958fb31b0a898e0682ac7f071d326c90ba86bd1dba5475b73ef114"
+          actual_i386_sha256="$(sha256sum "$archive" | awk '{print $1}')"
+          if [[ "$actual_i386_sha256" != "$expected_i386_sha256" ]]; then
+            echo "Pinned upstream Xash3D i386 artifact SHA-256 mismatch: $actual_i386_sha256" >&2
+            exit 1
+          fi
+          echo "pinned_xash3d_i386_sha256=$actual_i386_sha256"
           tar -xzf "$archive" -C "$GITHUB_WORKSPACE/work"
           root_i386="$GITHUB_WORKSPACE/work/xash3d-fwgs-linux-i386"
           mkdir -p "$root_i386/cstrike" "$root_i386/valve"
@@ -521,7 +528,7 @@ jobs:
               fi
             done
           done
-          for binary in "$root_i386/xash3d" "$root_i386/libxash.so" "$root_i386/libref_gl.so" "$root_i386/cstrike/cl_dlls/client.so" "$root_i386/cstrike/dlls/cs.so"; do
+          for binary in "$root_i386/xash3d" "$root_i386/libxash.so" "$root_i386/libref_gl.so" "$root_i386/vgui.so" "$root_i386/cstrike/cl_dlls/client.so" "$root_i386/cstrike/dlls/cs.so"; do
             test -s "$binary"
             readelf -h "$binary" | grep -q 'Class:.*ELF32'
             readelf -h "$binary" | grep -q 'Machine:.*Intel 80386'
