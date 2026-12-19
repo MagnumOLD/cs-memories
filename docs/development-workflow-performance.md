@@ -41,8 +41,9 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Replaced numeric waits with explicit repeated frame waits.
 - [x] Confirmed from ReGameDLL_CS source that `jointeam 2` itself enters `Menu_ChooseAppearance`; the extra `menuselect 2` was incorrect and could consume the appearance menu before `joinclass 3`.
 - [x] Replaced the incorrect `+jump` with the GoldSrc noclip vertical control `+moveup`.
-- [x] Used live position evidence to calibrate the horizontal route and changed it to back+right strafe with a corrected speed ratio; the client frame cap is 60 FPS.
-- [ ] Verify the class-menu transition with short retries, SAS model, final coordinates near `(-448, 3456, 132)`, and the live A-Long billboard screenshot.
+- [x] Live evidence confirms the horizontal route lands at `(-454, 3464)`; the remaining vertical offset is 68 units and the final view angle needs a small correction.
+- [x] Updated the client script to explicitly forward `jointeam`/`joinclass` to the server and finish the vertical/angle adjustments.
+- [ ] Verify the SAS model and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
