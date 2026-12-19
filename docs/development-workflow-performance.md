@@ -36,8 +36,10 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Warm-cache run `50511929765` confirmed a cache hit and skipped the 510 MB download and archive extraction.
 - [x] Runtime preparation measured at about 29 seconds on the cold path versus less than 1 second on the warm path (approximately 98% saved on this preparation stage only, not the whole workflow).
 - [x] Diagnosed the game-control failure: the hosted runner rejects `SendInput` (returns 0 with Win32 error 0).
-- [x] Added a direct VGUI SAS-button click via `PostMessage`; the first attempt exposed a PowerShell here-string indentation error before the click ran.
-- [ ] Verify the corrected VGUI click and SAS selection from a live screenshot and engine log.
+- [x] Confirmed that the VGUI preview responds to mouse movement, but a synthetic click did not commit the class choice.
+- [x] Identified the timing issue: GoldSrc `wait` pauses one rendered frame; numeric arguments such as `wait 300` do not wait 300 frames.
+- [x] Replaced numeric waits with explicit repeated frame waits, then added SAS selection and a coordinate probe for the A-Long advertisement structure (top surface centered at approximately `(-448, 3456, 128)`).
+- [ ] Verify SAS model selection and the live position screenshot from the next run.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
