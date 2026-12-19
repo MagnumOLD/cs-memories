@@ -69,11 +69,9 @@ jobs:
           $clientCommands.Add('cmd_scripting 1')
           for ($i = 0; $i -lt 60; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('fps_max 60')
-          $clientCommands.Add('cmd jointeam 2')
-          # Disable VGUI through the actual ReGameDLL userinfo key; classic menuselect is then accepted server-side.
-          for ($i = 0; $i -lt 5; $i++) { $clientCommands.Add('wait') }
-          $clientCommands.Add('menuselect 3')
-          for ($i = 0; $i -lt 10; $i++) { $clientCommands.Add('wait') }
+          # Classic menu is active (_vgui_menus 0): choose CT, then SAS from the appearance menu.
+          $clientCommands.Add('menuselect 2')
+          for ($i = 0; $i -lt 12; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('menuselect 3')
           for ($i = 0; $i -lt 20; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('echo CS_MEMORIES_CLASS_SELECTED_SAS')
@@ -90,11 +88,11 @@ jobs:
           # points toward the BSP-measured billboard platform at (-448,3456,128).
           $clientCommands.Add('+back')
           $clientCommands.Add('+moveright')
-          for ($i = 0; $i -lt 77; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 59; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-back')
           $clientCommands.Add('-moveright')
           $clientCommands.Add('+moveup')
-          for ($i = 0; $i -lt 15; $i++) { $clientCommands.Add('wait') }
+          for ($i = 0; $i -lt 11; $i++) { $clientCommands.Add('wait') }
           $clientCommands.Add('-moveup')
           $clientCommands.Add('+right')
           for ($i = 0; $i -lt 6; $i++) { $clientCommands.Add('wait') }
