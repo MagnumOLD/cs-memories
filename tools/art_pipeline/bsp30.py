@@ -245,7 +245,7 @@ def inspect_bsp(path: Path) -> dict:
             "hull": hull,
             "root_count": len(roots),
             "reachable_node_count": len(reachable),
-            "terminal_contents_counts": dict(sorted(contents.items())),
+            "terminal_leaf_or_contents_counts": dict(sorted(contents.items())),
             "maximum_tree_depth": maximum_depth,
         })
     collision_plane_indices = sorted({item[0] for item in clipnodes})
