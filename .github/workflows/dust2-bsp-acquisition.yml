@@ -821,6 +821,10 @@ jobs:
             echo "i386 client did not open the approved Dust2 BSP." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
             exit 1
           fi
+          if ! grep -hEq 'open(at)?[(].*cstrike/dlls/cs[.]so.*[)] = [0-9]+' "$root"/client-i386-harness.strace*; then
+            echo "i386 local server did not open the pinned ReGameDLL." | tee -a "$reports/de_dust2-client-i386-harness-render-status.txt"
+            exit 1
+          fi
           python - "$screenshot" <<'PY'
           import sys
           from PIL import Image, ImageStat
