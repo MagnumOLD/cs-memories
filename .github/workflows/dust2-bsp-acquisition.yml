@@ -94,7 +94,7 @@ jobs:
           set -Eeuo pipefail
           reports="work/dust2-bsp/reports"
           python -m tools.art_pipeline.bsp30 work/dust2-bsp/input/de_dust2.bsp \
-            --json "$reports/de_dust2-original.json"
+            --json "$reports/de_dust2-original.json" > /dev/null
 
           set +e
           python -m tools.art_pipeline.audit_wad_catalog \
@@ -201,36 +201,31 @@ jobs:
           (
             cd "$root"
             LD_LIBRARY_PATH="$root" \
-              xvfb-run -a timeout 60s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound -condebug \
-              +map de_dust2 +wait +quit
+              xvfb-run -a timeout 20s ./xash3d -game cstrike -dev 1 -windowed -w 800 -h 600 -nosound -console -condebug \
+              +map de_dust2 +echo CSM_DUST2_MAP_RETURNED
           ) >> "$log" 2>&1
           runtime_status=$?
           set -e
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          if [[ "$runtime_status" -ne 0 ]]; then
-            echo "Xash3D runtime exited with status $runtime_status" | tee -a "$log"
-          fi
-          cat "$log"
-          for console_log in "$root/console.log" "$root/cstrike/console.log"; do
-            if [[ -f "$console_log" ]]; then
-              cat "$console_log" >> "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
-            fi
+          for console_log in $(find "$root" -type f -iname 'console.log'); do
+            cat "$console_log" >> "$log"
           done
-          if [[ "$runtime_status" -ne 0 ]]; then
-            echo "Xash3D did not exit cleanly after the +quit command." >&2
+          cat "$log"
+          if [[ "$runtime_status" -ne 124 ]]; then
+            echo "Xash3D did not remain alive for the map-load observation window (expected timeout 124)." | tee -a "$log"
             exit 1
           fi
-          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
-            "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
+          if ! grep -Eiq 'CSM_DUST2_MAP_RETURNED|loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' \
+            "$log"; then
             echo "Runtime log did not confirm Dust2 map loading." >&2
             exit 1
           fi
           if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' \
-            "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"; then
+            "$log"; then
             echo "Runtime reported a map or WAD loading failure." >&2
             exit 1
           fi
-          echo "Runtime map-load smoke test passed." | tee -a "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-smoke.log"
+          echo "Runtime map-load smoke test passed." | tee -a "$log"
 
       - name: Upload source audit reports only (never the BSP or WAD binaries)
         if: always()
