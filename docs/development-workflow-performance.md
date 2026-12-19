@@ -38,8 +38,10 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Diagnosed the game-control failure: the hosted runner rejects `SendInput` (returns 0 with Win32 error 0).
 - [x] Confirmed that the VGUI preview responds to mouse movement, but a synthetic click did not commit the class choice.
 - [x] Identified the timing issue: GoldSrc `wait` pauses one rendered frame; numeric arguments such as `wait 300` do not wait 300 frames.
-- [x] Replaced numeric waits with explicit repeated frame waits, then added SAS selection and a coordinate probe for the A-Long advertisement structure (top surface centered at approximately `(-448, 3456, 128)`).
-- [ ] Verify SAS model selection and the live position screenshot from the next run.
+- [x] Replaced numeric waits with explicit repeated frame waits.
+- [x] Confirmed from ReGameDLL_CS source that `jointeam 2` itself enters `Menu_ChooseAppearance`; the extra `menuselect 2` was incorrect and could consume the appearance menu before `joinclass 3`.
+- [x] Updated the route to select SAS with `joinclass 3`, then use noclip movement from the observed CT spawn toward the BSP-measured A-Long billboard platform.
+- [ ] Verify the SAS model, final coordinates, and live screenshot from the next run.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
 - [ ] Add deterministic state-aware game automation.
