@@ -460,7 +460,7 @@ jobs:
           (
             cd "$root"
             set -- -game cstrike -dev 4 -log -condebug -nointro -width 1280 -height 720 -windowed +fps_max 30 +map de_dust2
-            for _ in {1..90}; do set -- "$@" +wait; done
+            for _ in {1..2}; do set -- "$@" +wait; done
             set -- "$@" +screenshot +r_info
             xvfb-run -a -s "-screen 0 1280x720x24" \
               env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy \
