@@ -44,7 +44,8 @@ This document records the approved development workflow strategy. The immutable 
 - [x] Live evidence confirms the horizontal route lands at `(-454, 3464)`; the remaining vertical offset is 68 units and the final view angle needs a small correction.
 - [x] Calibrated the route from the live player origin: the previous run overshot horizontally and vertically; the revised movement counts target the measured billboard platform.
 - [x] ReGameDLL source confirms the VGUI toggle is `_vgui_menus`; the previous launch argument used the wrong key (`_vgui_old_menus`).
-- [x] Corrected the userinfo key to disable VGUI and return to the classic menu path, where `menuselect 3` is accepted by the server; route length and vertical travel were recalibrated from the last live position.
+- [x] The latest live frame confirmed the classic menu is active and starts at `Select a team`; the earlier script skipped the required CT selection step.
+- [x] Corrected the sequence to select CT with `menuselect 2`, wait for the appearance menu, then select SAS with `menuselect 3`. Restored the previously measured 59-frame horizontal route for the next verification.
 - [ ] Verify SAS model selection and capture the final A-Long billboard screenshot.
 - [ ] Reach the A-site advertising structure and capture the requested final screenshot.
 - [ ] Add fast routine mode.
