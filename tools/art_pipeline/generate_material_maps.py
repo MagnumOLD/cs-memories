@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 from .validate_manifest import validate
 
@@ -62,9 +62,9 @@ def _normal_from_height(height: Image.Image, strength: float, y_axis: str) -> Im
 def _roughness_from_basecolor(base_color: Image.Image, base: float,
                               variation: float) -> Image.Image:
     gray = base_color.convert("L")
-    detail = ImageChops_difference(gray, gray.filter(ImageFilter.GaussianBlur(radius=2.0)))
+    detail = ImageChops.difference(gray, gray.filter(ImageFilter.GaussianBlur(radius=2.0)))
     detail = ImageOps.autocontrast(detail)
-    src, dst = detail.load(), Image.new("L", detail.size).load()
+    src = detail.load()
     result = Image.new("L", detail.size)
     out = result.load()
     for y in range(detail.height):
@@ -73,11 +73,6 @@ def _roughness_from_basecolor(base_color: Image.Image, base: float,
             value = max(0.0, min(1.0, base + (normalized - 0.5) * 2.0 * variation))
             out[x, y] = round(value * 255)
     return result
-
-
-def ImageChops_difference(left: Image.Image, right: Image.Image) -> Image.Image:
-    from PIL import ImageChops
-    return ImageChops.difference(left, right)
 
 
 def generate_material_pack(source_path: Path, output_dir: Path, *,
