@@ -72,6 +72,23 @@ def _records(blob: bytes, record: struct.Struct, label: str):
         raise Bsp30Error(f"{label} lump exceeds the safety record limit")
     return [record.unpack_from(blob, pos) for pos in range(0, len(blob), record.size)]
 
+def _point_contents(root: int, point: list[float], planes: list[tuple], clipnodes: list[tuple]) -> int:
+    """Return GoldSrc contents at a point using an expanded collision hull."""
+    node = root
+    steps = 0
+    while node >= 0:
+        if node >= len(clipnodes):
+            raise Bsp30Error(f"point trace references out-of-range clipnode {node}")
+        plane_index, child0, child1 = clipnodes[node]
+        plane = planes[plane_index]
+        distance = sum(plane[axis] * point[axis] for axis in range(3)) - plane[3]
+        node = child0 if distance >= 0 else child1
+        steps += 1
+        if steps > len(clipnodes):
+            raise Bsp30Error("point trace exceeded clipnode count; collision tree may contain a cycle")
+    return node
+
+
 def _walk_bsp_tree(root: int, records: list[tuple], label: str) -> tuple[set[int], Counter, int]:
     if root < 0:
         return set(), Counter({root: 1}), 0
@@ -295,6 +312,36 @@ def inspect_bsp(path: Path) -> dict:
             else:
                 bomb_targets.append(record)
 
+    spawn_collision_records = []
+    spawn_contents_by_hull: dict[str, Counter] = {"1": Counter(), "2": Counter(), "3": Counter()}
+    solid_spawn_count_by_hull = {"1": 0, "2": 0, "3": 0}
+    if models:
+        world_model = models[0]
+        for spawn in player_spawns:
+            contents_by_hull = {}
+            for hull in (1, 2, 3):
+                contents = _point_contents(world_model[9 + hull], spawn["origin"], planes, clipnodes)
+                contents_by_hull[str(hull)] = contents
+                spawn_contents_by_hull[str(hull)][contents] += 1
+                if contents == -2:
+                    solid_spawn_count_by_hull[str(hull)] += 1
+            spawn_collision_records.append({
+                "classname": spawn["classname"],
+                "origin": spawn["origin"],
+                "hull_contents": contents_by_hull,
+            })
+    spawn_collision_audit = {
+        "tested_spawn_count": len(spawn_collision_records),
+        "hulls_tested": [1, 2, 3],
+        "solid_spawn_count_by_hull": solid_spawn_count_by_hull,
+        "contents_counts_by_hull": {
+            hull: dict(sorted(counts.items()))
+            for hull, counts in spawn_contents_by_hull.items()
+        },
+        "spawns": spawn_collision_records,
+        "note": "Point-in-expanded-clip-hull test at the BSP spawn entity origin; hull 1/2/3 results are static diagnostics, not a substitute for in-game spawn and movement tests.",
+    }
+
     for index, face_index in enumerate(marksurfaces):
         if face_index >= len(faces):
             raise Bsp30Error(f"Marksurface {index} references missing face {face_index}")
@@ -398,7 +445,9 @@ def inspect_bsp(path: Path) -> dict:
         "texture_usage": [{"name": n, "face_reference_count": c} for n, c in sorted(usage.items())],
         "face_texture_mappings": mappings, "required_wad_archives": _entity_wads(lumps[LUMP_ENTITIES]),
         "entity_summary": {"total": len(entities), "class_counts": dict(sorted(entity_counts.items())),
-                           "player_spawns": player_spawns, "bomb_targets": bomb_targets,
+                           "player_spawns": player_spawns,
+                           "spawn_collision_audit": spawn_collision_audit,
+                           "bomb_targets": bomb_targets,
                            "buy_zones": buy_zones, "brush_model_count": len(model_records)},
         "uv_mapping_note": "UV values are derived from GoldSrc texinfo vectors and BSP vertices. Wrapped UVs are normalized by BSP-declared texture dimensions; external texture pixels are reconciled separately against WAD catalogs.",
         "note": "Read-only structural inspection. No BSP data was changed."
