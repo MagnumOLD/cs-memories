@@ -128,7 +128,7 @@ jobs:
           wait 60
           menuselect 2
           wait 60
-          joinclass 3
+          menuselect 3
           wait 120
           echo CS_MEMORIES_CLASS_SELECTED_SAS
           ent_list player
