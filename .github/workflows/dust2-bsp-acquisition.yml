@@ -668,6 +668,7 @@ jobs:
                   gdb --batch --quiet \
                     -ex "set pagination off" \
                     -ex "set print thread-events off" \
+                    -ex "set breakpoint pending on" \
                     -ex "rbreak VGuiControls_Init" \
                     -ex run \
                     -ex "info args" \
