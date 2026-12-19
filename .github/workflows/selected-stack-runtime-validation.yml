@@ -109,6 +109,10 @@ jobs:
           echo CS_MEMORIES_RUNTIME_CFG_BEGIN
           sv_cheats 1
           wait 300
+          jointeam 2
+          wait 120
+          joinclass 1
+          wait 300
           noclip
           wait 300
           echo CS_MEMORIES_RUNTIME_CFG_END
