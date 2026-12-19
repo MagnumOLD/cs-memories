@@ -204,7 +204,9 @@ jobs:
           cat > "$root/cstrike/liblist.gam" <<'EOF'
           game "Counter-Strike"
           type "multiplayer_only"
-          gamedll_linux "dlls/cs_amd64.so"
+          # Xash3D appends _$arch to gamedll_linux on non-x86 Linux.
+          # ReGameDLL artifact is cs_amd64.so, so the base must be cs.so.
+          gamedll_linux "dlls/cs.so"
           EOF
           if [[ ! -f "$root/xash3d" ]]; then
             echo "Xash3D executable file missing: $root/xash3d" | tee -a "$log"
@@ -246,7 +248,7 @@ jobs:
           set +e
           (
             cd "$root"
-            env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2 +quit
+            env LD_LIBRARY_PATH="$root" SDL_AUDIODRIVER=dummy strace -ff -ttt -s 256 -o "$root/xash3d.strace" -e trace=process,file,write,network,signal timeout --signal=TERM --kill-after=5s 30s ./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2
           ) > "$engine_output" 2>&1
           runtime_status=$?
           set -e
@@ -258,7 +260,7 @@ jobs:
             fi
           done
           echo "runtime_exit_code=$runtime_status" | tee -a "$log"
-          echo "runtime_command=./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2 +quit" | tee -a "$log"
+          echo "runtime_command=./xash3d -dedicated -game cstrike -dev 4 -console -log -condebug +map de_dust2" | tee -a "$log"
           shopt -s nullglob
           trace_files=("$root"/xash3d.strace*)
           echo "strace_file_count=${#trace_files[@]}" | tee -a "$log"
@@ -281,20 +283,24 @@ jobs:
           cp -f "$engine_output" "$GITHUB_WORKSPACE/work/dust2-bsp/reports/de_dust2-runtime-engine-output.log" 2>/dev/null || true
           cat "$log"
 
-          if [[ "$runtime_status" -eq 0 ]]; then
-            echo "Xash3D exited cleanly before the smoke-test timeout; this is not evidence of a running engine." | tee -a "$log"
-          fi
-          if [[ "$runtime_status" -ne 0 && "$runtime_status" -ne 124 ]]; then
-            echo "Xash3D exited with an unexpected status: $runtime_status." >&2
+          if [[ "$runtime_status" -ne 124 ]]; then
+            echo "Runtime did not remain alive until the 30-second smoke-test timeout (status=$runtime_status)." | tee -a "$log"
             exit 1
           fi
-          if ! grep -Eiq 'loading.*de_dust2|de_dust2\.bsp|worldspawn.*de_dust2|map.*de_dust2' "$engine_output" &&
-             ! grep -hEq 'open(at)?[(].*cstrike/maps/de_dust2[.]bsp.*\) = [0-9]+' "${trace_files[@]}"; then
-            echo "Runtime did not open the approved Dust2 BSP or emit map-load evidence. A staged file or workflow command echo is not proof of loading." >&2
+          if grep -Eiq 'Error:.*(initialize|load)|Failed to find library|cannot open shared object file|could not load map|failed to load map|map .* not found|couldn.t find.*wad' "$log"; then
+            echo "Runtime reported a GameDLL, map, or WAD loading failure." | tee -a "$log"
             exit 1
           fi
-          if grep -Eiq 'could not load map|failed to load map|map .* not found|couldn.t find.*wad' "$log"; then
-            echo "Runtime reported a map or WAD loading failure." >&2
+          if ! grep -hEq 'open(at)?\\(.*cstrike/dlls/cs_amd64[.]so.*\\) = [0-9]+' "${trace_files[@]}"; then
+            echo "Runtime did not successfully open the expected ReGameDLL x64 library." | tee -a "$log"
+            exit 1
+          fi
+          if ! grep -hEq 'open(at)?\\(.*cstrike/maps/de_dust2[.]bsp.*\\) = [0-9]+' "${trace_files[@]}"; then
+            echo "Runtime did not successfully open the approved Dust2 BSP." | tee -a "$log"
+            exit 1
+          fi
+          if ! grep -Eiq 'Server spawned|Worldspawn|Loading map|de_dust2' "$engine_output"; then
+            echo "Runtime emitted no map initialization evidence." | tee -a "$log"
             exit 1
           fi
           echo "Runtime map-load smoke test passed." | tee -a "$log"
