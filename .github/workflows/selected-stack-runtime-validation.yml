@@ -106,19 +106,12 @@ jobs:
             New-Item -ItemType File -Path 'engine/cstrike/listenserver.cfg' | Out-Null
           }
           @'
-          echo CS_MEMORIES_RUNTIME_CFG_BEGIN
+          // Server-side settings only. Client commands (jointeam, joinclass, noclip)
+          // are sent to the focused game client through Win32 SendInput after startup.
           sv_cheats 1
-          wait 300
-          jointeam 2
-          wait 120
-          joinclass 1
-          wait 300
-          noclip
-          wait 300
-          echo CS_MEMORIES_RUNTIME_CFG_END
-          makehelp
-          '@ | Add-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
-          Write-Host 'Appended delayed runtime test commands to cstrike/listenserver.cfg'
+          echo CS_MEMORIES_SERVER_CFG_LOADED
+          '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
+          Write-Host 'Wrote server-only listenserver.cfg; client actions will use focused keyboard input.'
 
       - name: Launch the CS16Client game client on Dust2
         shell: pwsh
@@ -194,6 +187,23 @@ jobs:
               return all.ToString();
             }
           }
+          [StructLayout(LayoutKind.Sequential)] public struct GameKeyInput { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+          [StructLayout(LayoutKind.Explicit, Size=32)] public struct GameInputUnion { [FieldOffset(0)] public GameKeyInput ki; }
+          [StructLayout(LayoutKind.Sequential)] public struct GameInput { public uint type; public GameInputUnion U; }
+          public static class GameKeyboardInput {
+            [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint nInputs, GameInput[] pInputs, int cbSize);
+            static void Send(ushort vk, ushort scan, uint flags) {
+              GameInput i = new GameInput(); i.type = 1; i.U.ki.wVk = vk; i.U.ki.wScan = scan; i.U.ki.dwFlags = flags;
+              uint sent = SendInput(1, new GameInput[]{i}, Marshal.SizeOf(typeof(GameInput)));
+              if (sent != 1) throw new Exception("SendInput failed: " + Marshal.GetLastWin32Error());
+            }
+            public static void Tap(ushort vk) { Send(vk, 0, 0); Send(vk, 0, 2); }
+            public static void Down(ushort vk) { Send(vk, 0, 0); }
+            public static void Up(ushort vk) { Send(vk, 0, 2); }
+            public static void Text(string value) {
+              foreach (char ch in value) { Send(0, ch, 4); Send(0, ch, 6); }
+            }
+          }
           '@
             $p.Refresh()
             $hwnd = [GameWindowCapture]::FindWindowForProcess($p.Id)
@@ -206,55 +216,57 @@ jobs:
               [GameWindowCapture]::ShowWindow($hwnd, 9) | Out-Null
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
 
-              # Wait until the post-spawn config has toggled out of console and noclip is confirmed.
-              $commandDeadline = [DateTime]::UtcNow.AddSeconds(90)
-              $commandsConfirmed = $false
-              while ([DateTime]::UtcNow -lt $commandDeadline) {
-                Start-Sleep -Milliseconds 250
-                $currentLog = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
-                if ($currentLog -match 'CS_MEMORIES_RUNTIME_CFG_BEGIN' -and
-                    $currentLog -match 'CS_MEMORIES_RUNTIME_CFG_END' -and
-                    $currentLog -match 'ucmd->noclip\(\)') {
-                  $commandsConfirmed = $true
-                  break
-                }
-              }
-              if (-not $commandsConfirmed) {
-                throw 'Delayed runtime config did not prove execution of sv_cheats/noclip; inspect engine.log markers.'
-              }
-              # Team and class commands are issued by the delayed game config; do not guess menu coordinates.
+              # Do not poll engine.log while Xash3D is running: its file output is buffered
+              # and may only become visible when the process exits.
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-              Start-Sleep -Seconds 2
+              Start-Sleep -Milliseconds 700
               $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
               New-Item -ItemType Directory -Force -Path screenshots | Out-Null
-              $teamShot = Join-Path $PWD 'screenshots/ct-team-selection-result.png'
-              $teamBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
-              $teamGraphics = [System.Drawing.Graphics]::FromImage($teamBitmap)
-              try {
-                $teamGraphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-                $teamBitmap.Save($teamShot, [System.Drawing.Imaging.ImageFormat]::Png)
-                Write-Host "Captured CT team selection result: $teamShot"
-              } finally {
-                $teamGraphics.Dispose()
-                $teamBitmap.Dispose()
+              function Save-GameFrame([string]$name) {
+                [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+                Start-Sleep -Milliseconds 350
+                $path = Join-Path $PWD ("screenshots/" + $name + ".png")
+                $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                try {
+                  $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+                } finally { $graphics.Dispose(); $bitmap.Dispose() }
+                if (-not (Test-Path $path) -or (Get-Item $path).Length -lt 4096) { throw "Screenshot capture failed: $name" }
+                Write-Host "Captured live game frame: $path"
               }
-              # jointeam/joinclass are already executed by listenserver.cfg; do not inject extra keys.
+              function Send-ClientCommand([string]$command) {
+                [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
+                Start-Sleep -Milliseconds 250
+                [GameKeyboardInput]::Tap([UInt16]0xC0)
+                Start-Sleep -Milliseconds 450
+                [GameKeyboardInput]::Text($command)
+                [GameKeyboardInput]::Tap([UInt16]0x0D)
+                Start-Sleep -Milliseconds 700
+                [GameKeyboardInput]::Tap([UInt16]0xC0)
+                Start-Sleep -Milliseconds 450
+                Write-Host "Sent client console command through SendInput: $command"
+              }
+
+              Save-GameFrame '01-dust2-before-team'
+              Send-ClientCommand 'jointeam 2'
               Start-Sleep -Seconds 2
+              Send-ClientCommand 'joinclass 1'
+              Start-Sleep -Seconds 5
+              Save-GameFrame '02-after-ct-selection'
+
+              Send-ClientCommand 'noclip'
+              Start-Sleep -Seconds 1
+              Save-GameFrame '03-after-noclip'
+
+              # A short controlled movement probe proves that real input reaches the game.
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
-
-              $baselineShot = Join-Path $PWD 'screenshots/dust2-desktop.png'
-              $baseBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
-              $baseGraphics = [System.Drawing.Graphics]::FromImage($baseBitmap)
-              try {
-                $baseGraphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-                $baseBitmap.Save($baselineShot, [System.Drawing.Imaging.ImageFormat]::Png)
-                Write-Host "Captured post-noclip baseline: $baselineShot"
-              } finally {
-                $baseGraphics.Dispose()
-                $baseBitmap.Dispose()
-              }
-
-              Write-Host 'Captured a verified post-command frame; no blind keyboard route is attempted.'
+              [GameKeyboardInput]::Down([UInt16]0x57)
+              Start-Sleep -Milliseconds 1200
+              [GameKeyboardInput]::Up([UInt16]0x57)
+              Start-Sleep -Milliseconds 500
+              Save-GameFrame '04-forward-input-probe'
+              Write-Host 'Captured four live frames and sent CT/class/noclip plus a bounded forward-input probe.'
             } else {
               Write-Warning 'No visible top-level window was associated with the launcher process. Desktop diagnostics were saved; attempting a desktop evidence capture anyway.'
               Add-Type -AssemblyName System.Drawing
@@ -292,8 +304,14 @@ jobs:
           }
           Write-Host "Xash3D client final exit code: $($p.ExitCode)"
           if (-not $loaded) { throw 'The normal CS16Client launch did not prove Counter-Strike GameDLL initialization and Dust2 level load; inspect engine.log.' }
-          Write-Host 'PASS: normal Xash3D client launch initialized Counter-Strike and loaded de_dust2.'
-          Write-Host 'NOTE: this headless CI check proves client runtime/map initialization, not interactive visual/input acceptance.'
+          $frames = @(Get-ChildItem screenshots -Filter '*.png' -File -ErrorAction SilentlyContinue)
+          if ($frames.Count -lt 4) { throw "Interactive evidence incomplete: expected 4 live screenshots, found $($frames.Count)." }
+          $finalLog = Get-Content -LiteralPath $runtimeLog -Raw
+          if ($finalLog -notmatch 'ucmd->noclip\(\)' -or $finalLog -notmatch 'noclip ON') {
+            throw 'The client log does not confirm noclip activation after live input.'
+          }
+          Write-Host "PASS: Dust2 loaded; $($frames.Count) live screenshots captured; noclip activation recorded."
+          Write-Host 'CT selection and movement are retained as visual evidence and must be inspected; startup alone is not treated as proof of the target position.'
 
       - name: Upload runtime evidence
         if: always()
