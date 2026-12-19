@@ -119,10 +119,10 @@ jobs:
           mp_limitteams 0
           mp_autoteambalance 0
           sv_enttools_enable 1
+          cmd_scripting 1
           maxplayers
           mp_limitteams
           mp_autoteambalance
-          ent_list info_player_start
           wait 120
           jointeam 2
           wait 60
@@ -130,38 +130,43 @@ jobs:
           wait 60
           joinclass 1
           wait 60
-          menuselect 1
+          menuselect 5
           wait 60
-          slot10
+          cancelselect
           wait 30
+          ent_fire player set origin "448 2368 -88"
+          ent_fire player set angles "0 255 0"
+          wait 30
+          ent_list player
+          ent_info 1
           noclip
           wait 30
-          cl_yawspeed 150
-          cl_pitchspeed 150
-          cl_forwardspeed 400
-          cl_upspeed 320
+          cl_yawspeed
+          cl_pitchspeed
+          cl_forwardspeed
+          cl_upspeed
           echo CS_MEMORIES_ROUTE_BEGIN
           +right
-          wait 19
+          wait 9
           -right
           +forward
-          wait 109
+          wait 114
           -forward
           +jump
-          wait 46
+          wait 68
           -jump
-          +left
-          wait 4
-          -left
-          +lookdown
-          wait 14
-          -lookdown
-          wait 30
+          +lookup
+          wait 46
+          -lookup
+          wait 300
           echo CS_MEMORIES_ROUTE_ARRIVED
+          wait 60
           noclip
           wait 60
           echo CS_MEMORIES_ROUTE_END
           status2
+          ent_list player
+          ent_info 1
           echo CS_MEMORIES_CLIENT_CFG_END
           makehelp
           '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
@@ -274,7 +279,7 @@ jobs:
               Start-Sleep -Seconds 15
               Save-GameFrame '01-route-in-progress'
               Start-Sleep -Seconds 20
-              Save-GameFrame '02-at-advertising-structure'
+              Save-GameFrame '02-at-advertising-structure-noclip'
               Start-Sleep -Seconds 20
               Save-GameFrame '03-position-stability-check'
               Write-Host 'Captured live frames around the in-engine movement probe.'
