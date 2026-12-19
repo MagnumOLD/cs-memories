@@ -103,61 +103,56 @@ jobs:
           Get-Content 'engine/cstrike/liblist.gam' | Write-Host
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'de_dust2.bsp missing from official SteamCMD game data' }
 
-      - name: Launch selected Xash3D and CS16Client server stack on Dust2
+      - name: Launch the CS16Client game client on Dust2
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xashds.exe' } | Select-Object -First 1
-          if (-not $engineExe) {
-            $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
-          }
-          if (-not $engineExe) { throw 'No Xash3D executable available for runtime test' }
+          $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
+          if (-not $engineExe) { throw 'The documented Xash3D main executable xash3d.exe is missing' }
           $engineDir = Split-Path $engineExe.FullName
-          $helpLog = Join-Path $PWD 'xash-help.txt'
-          $helpErr = Join-Path $PWD 'xash-help.stderr.txt'
-          $helpProcess = Start-Process -FilePath $engineExe.FullName -ArgumentList @('-help') -WorkingDirectory $engineDir -PassThru -RedirectStandardOutput $helpLog -RedirectStandardError $helpErr
-          if (-not $helpProcess.WaitForExit(10000)) {
-            Stop-Process -Id $helpProcess.Id -Force -ErrorAction SilentlyContinue
-            Write-Host 'Xash3D -help exceeded 10 seconds and was terminated for diagnostics'
-          } else {
-            Write-Host "Xash3D -help exit code: $($helpProcess.ExitCode)"
-          }
-
-          $stdout = Join-Path $PWD 'xash-runtime.stdout.log'
-          $stderr = Join-Path $PWD 'xash-runtime.stderr.log'
-          $runtimeArgs = @('-dedicated','-log','-dev','4','-game','cstrike','-console','+map','de_dust2','+maxplayers','4')
-          $p = Start-Process -FilePath $engineExe.FullName -ArgumentList $runtimeArgs -WorkingDirectory $engineDir -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          $deadline = [DateTime]::UtcNow.AddSeconds(60)
-          $finished = $false
+          $runtimeLog = Join-Path $engineDir 'engine.log'
+          $runtimeArgs = @('-game','cstrike','-log','-dev','4','-console','+map','de_dust2')
+          Write-Host "Launching documented main executable: $($engineExe.FullName)"
+          Write-Host "Working directory: $engineDir"
+          Write-Host "Arguments: $($runtimeArgs -join ' ')"
+          Remove-Item -LiteralPath $runtimeLog -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $engineExe.FullName -ArgumentList $runtimeArgs -WorkingDirectory $engineDir -PassThru
+          $deadline = [DateTime]::UtcNow.AddSeconds(90)
+          $loaded = $false
           while ([DateTime]::UtcNow -lt $deadline) {
             Start-Sleep -Seconds 2
-            $runtimeLogs = Get-ChildItem $engineDir -Recurse -File -ErrorAction SilentlyContinue |
-              Where-Object { $_.Extension -eq '.log' -or $_.Name -match 'console|xash' }
-            $combined = (($runtimeLogs | ForEach-Object { [Environment]::NewLine + '--- ' + $_.FullName + ' ---' + [Environment]::NewLine + (Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue) }) -join [Environment]::NewLine)
-            if ($combined -match 'Spawn Server: de_dust2' -and $combined -match 'level loaded') {
-              $finished = $true
-              break
+            if (Test-Path -LiteralPath $runtimeLog) {
+              $logText = Get-Content -LiteralPath $runtimeLog -Raw -ErrorAction SilentlyContinue
+              $gameDllLoaded = $logText -match 'Dll loaded for game "Counter-Strike"'
+              $mapSpawned = $logText -match 'Spawn Server: de_dust2'
+              $levelLoaded = $logText -match 'level loaded'
+              if ($gameDllLoaded -and $mapSpawned -and $levelLoaded) {
+                $loaded = $true
+                break
+              }
             }
             $p.Refresh()
             if ($p.HasExited) {
-              Write-Host "Xash3D exited early with code $($p.ExitCode)"
+              Write-Host "Client process exited with code $($p.ExitCode)"
               break
             }
           }
+          if (Test-Path -LiteralPath $runtimeLog) {
+            Write-Host '--- Xash3D client engine.log ---'
+            Get-Content -LiteralPath $runtimeLog | Write-Host
+          } else {
+            Write-Host 'Xash3D did not create engine.log'
+          }
+          $p.Refresh()
           if (-not $p.HasExited) {
+            Write-Host 'Client remains running after the startup window; stopping it after collecting evidence.'
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             $p.WaitForExit()
           }
-          Write-Host "Xash3D final exit code: $($p.ExitCode)"
-          Get-ChildItem $engineDir -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Extension -eq '.log' -or $_.Name -match 'console|xash' } |
-            ForEach-Object {
-              Write-Host ([Environment]::NewLine + '--- ' + $_.FullName + ' ---')
-              Get-Content $_.FullName -ErrorAction SilentlyContinue | Write-Host
-            }
-          Get-Content $stdout,$stderr -ErrorAction SilentlyContinue | Write-Host
-          if (-not $finished) { throw 'Xash3D did not produce both server-spawn and level-loaded runtime markers; inspect uploaded logs and exit code' }
-          Write-Host 'PASS: selected Windows x64 engine + CS16Client package + official game data loaded de_dust2.'
+          Write-Host "Xash3D client final exit code: $($p.ExitCode)"
+          if (-not $loaded) { throw 'The normal CS16Client launch did not prove Counter-Strike GameDLL initialization and Dust2 level load; inspect engine.log.' }
+          Write-Host 'PASS: normal Xash3D client launch initialized Counter-Strike and loaded de_dust2.'
+          Write-Host 'NOTE: this headless CI check proves client runtime/map initialization, not interactive visual/input acceptance.'
 
       - name: Upload runtime evidence
         if: always()
