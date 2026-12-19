@@ -21,7 +21,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = 'xash3d-runtime-base-v1'
           New-Item -ItemType Directory -Force -Path artifacts, engine | Out-Null
-          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base.zip' --dir artifacts
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'cs-memories-runtime-base*' --dir artifacts
           if ($LASTEXITCODE -ne 0) { throw 'Prepared runtime base release asset could not be downloaded' }
           Expand-Archive -LiteralPath 'artifacts/cs-memories-runtime-base.zip' -DestinationPath engine -Force
           if (-not (Test-Path 'engine/cstrike/maps/de_dust2.bsp')) { throw 'Prepared base is missing Dust2' }
@@ -29,7 +29,43 @@ jobs:
           $engineExe = Get-ChildItem engine -Recurse -File | Where-Object { $_.Name -eq 'xash3d.exe' } | Select-Object -First 1
           if (-not $engineExe) { throw 'Prepared base is missing xash3d.exe' }
           Write-Host "Restored persistent base asset: $($engineExe.FullName)"
-          Write-Host 'No upstream packages or SteamCMD game data were downloaded or installed in this validation run.'
+          New-Item -ItemType Directory -Force -Path 'engine/cstrike' | Out-Null
+          @'
+          // Server-only settings; team selection and player movement belong to the client command buffer.
+          sv_cheats 1
+          mp_limitteams 0
+          mp_autoteambalance 0
+          set yb_quota 0
+          set bot_quota 0
+          '@ | Set-Content -LiteralPath 'engine/cstrike/listenserver.cfg' -Encoding ascii
+          @'
+          echo CS_MEMORIES_CLIENT_CFG_BEGIN
+          sv_cheats 1
+          mp_limitteams 0
+          mp_autoteambalance 0
+          sv_enttools_enable 1
+          cmd_scripting 1
+          maxplayers
+          mp_limitteams
+          mp_autoteambalance
+          wait 120
+          jointeam 2
+          wait 60
+          menuselect 2
+          wait 300
+          echo CS_MEMORIES_CLASS_MENU_SETTLE
+          joinclass 3
+          wait 120
+          echo CS_MEMORIES_CLASS_SELECTED_SAS
+          ent_list player
+          ent_info 1
+          status2
+          noclip
+          wait 30
+          echo CS_MEMORIES_CLIENT_CFG_END
+          makehelp
+          '@ | Set-Content -LiteralPath 'engine/cstrike/cs-memories-client.cfg' -Encoding ascii
+          Write-Host 'Runtime config generated on top of the restored base; no upstream packages or SteamCMD data were reinstalled.'
 
       - name: Launch the CS16Client game client on Dust2
         shell: pwsh
