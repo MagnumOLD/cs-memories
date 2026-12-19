@@ -238,9 +238,8 @@ jobs:
                 $teamGraphics.Dispose()
                 $teamBitmap.Dispose()
               }
-              # If the CT model menu is open, select its first model with a virtual-key event.
-              [GameKeyboardInput]::Hold($hwnd, 0x31, 0x02, 250) | Out-Null
-              Start-Sleep -Seconds 6
+              # jointeam/joinclass are already executed by listenserver.cfg; do not inject extra keys.
+              Start-Sleep -Seconds 2
               [GameWindowCapture]::SetForegroundWindow($hwnd) | Out-Null
 
               $baselineShot = Join-Path $PWD 'screenshots/dust2-desktop.png'
